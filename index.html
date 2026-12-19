@@ -3,864 +3,769 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-  <title>Telegram MiniApp — Моя лента</title>
-  <!-- The official bridge — without it, window.Telegram.WebApp is never real: ready()/expand(),
-       safeAreaInset, theme params and the user's name all silently no-op. Must load before our
-       own script runs. -->
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#071022" />
+  <meta name="description" content="Читалка новостей: полный текст статей и перевод на русский" />
+  <title>Моя лента</title>
+  <!-- The official Telegram bridge (safe areas, back button, user name). Async on purpose: if
+       telegram.org is slow or blocked, the feed must still load — see initTelegram(). -->
+  <script async id="tgSdk" src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root{
-      --bg:#071022; --surface:#081426; --text:#e6eef8; --muted:#9fb3d6; --accent:#2a8cff;
-      --accent-rgb:42,140,255; --btn-alpha:0.12;
-      --header-h:120px; /* fallback before JS measures the real header height */
-      /* Space reserved for the device notch/status bar AND Telegram's own Mini App bar
-         (its close/expand/menu controls) — 0 outside Telegram, set from JS via
-         Telegram.WebApp.safeAreaInset / contentSafeAreaInset once available. */
-      --tg-safe-top:0px;
+      color-scheme:dark;
+      --bg:#071022; --surface:#0d1a30; --raised:#14233d; --line:rgba(159,179,214,.16);
+      --text:#e6eef8; --muted:#9fb3d6; --accent:#1f6fe0; --link:#7fb2ff; --danger:#ffb4a8;
+      /* Device notch + Telegram's own bar; 0 outside Telegram, set by syncSafeArea(). */
+      --tg-safe-top:0px; --tg-safe-bottom:0px;
+      --safe-bottom:max(var(--tg-safe-bottom), env(safe-area-inset-bottom, 0px));
     }
-    html,body{height:100%;margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial}
-    body{background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
-    .app{position:relative;z-index:2;max-width:960px;margin:0 auto;padding-top:var(--header-h)}
-    /* Side control panel keeps buttons out of the news column */
-    .side-panel{position:fixed;left:12px;top:calc(var(--header-h) + 8px);width:260px;z-index:70;background:transparent;padding:8px;border-radius:10px}
-    .side-panel.hidden{display:none}
-    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:10px;padding:10px 12px;cursor:pointer;border:1px solid rgba(255,255,255,0.03);transition:transform .12s ease, box-shadow .12s ease}
-    .card:hover{transform:translateY(-4px);box-shadow:0 8px 24px rgba(0,0,0,0.45)}
-    .card h4{margin:0}
-    .ttl{font-size:14.5px;color:var(--text);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-    .card .desc{margin:8px 0 0;color:var(--muted);font-size:13px;line-height:1.5;white-space:pre-line}
-    .translationPreview{background:rgba(42,140,255,0.06);padding:8px;border-radius:8px;margin-top:6px}
-    @media (min-width:900px){ .app{margin-left:300px;max-width:calc(100% - 320px);} }
-    @media (max-width:899px){ .side-panel{position:static;width:100%;top:auto;margin:8px 12px 0 12px} .app{margin-left:0} }
-    /* make header fixed so it stays visible in Telegram WebView */
-    header{position:fixed;top:0;left:0;right:0;z-index:60;background:linear-gradient(180deg, rgba(6,10,20,0.98), rgba(6,10,20,0.9));padding:calc(var(--tg-safe-top) + 14px) 14px 14px}
-    main{height:calc(100vh - var(--header-h));overflow:auto;padding:12px 18px 24px}
-    .title-row{display:flex;align-items:center;justify-content:space-between}
-    h1{font-size:18px;margin:0}
-    .user{color:var(--muted);font-size:13px;margin-top:6px}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+    body.locked{overflow:hidden}
+    button,input,select{font:inherit;color:inherit}
+    button{cursor:pointer}
+    [hidden]{display:none !important}
+    :focus-visible{outline:2px solid var(--link);outline-offset:2px}
+    .wrap{max-width:760px;margin:0 auto;padding-left:16px;padding-right:16px}
+
+    /* Header: the source name is the page's title and its switcher at once */
+    header{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1px solid var(--line);padding-top:var(--tg-safe-top)}
+    .bar{display:flex;align-items:center;gap:4px;padding-top:8px;padding-bottom:8px}
+    .heading{flex:1;min-width:0}
+    h1{margin:0;font-size:12px;line-height:16px;font-weight:500;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .picker{position:relative;display:inline-flex;align-items:center;max-width:100%;margin-left:-4px}
+    .picker select{appearance:none;-webkit-appearance:none;field-sizing:content;max-width:100%;height:32px;margin:0;padding:0 26px 0 4px;border:0;border-radius:6px;background:transparent;font-size:19px;font-weight:650;text-overflow:ellipsis;cursor:pointer}
+    .picker option{background:var(--surface);color:var(--text);font-weight:400}
+    .picker svg{position:absolute;right:4px;width:16px;height:16px;pointer-events:none;color:var(--muted)}
+    .icon-btn{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:10px;background:transparent;color:var(--muted)}
+    .icon-btn svg{width:22px;height:22px}
+    #btnSettings{margin-right:-11px}
+    .busy svg{animation:spin 1s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    main{padding-top:12px;padding-bottom:calc(24px + var(--safe-bottom))}
+    .notice{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;padding:8px 8px 8px 14px;border-radius:10px;background:var(--raised);font-size:13px}
+
     .news-list{display:flex;flex-direction:column;gap:8px}
-    .meta{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--muted);gap:6px 10px}
-    /* Structured stats for link-only posts (e.g. Hacker News) that carry no article text —
-       shown as compact pills instead of dumping raw "Points: N / # Comments: N" text. */
-    .stats{display:flex;gap:6px;flex-wrap:wrap}
-    .stat{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--muted);background:rgba(255,255,255,0.04);padding:2px 7px;border-radius:999px}
-    .stat.points{color:#ffb84d}
-    .stat.comments{color:#7fb2ff}
-    .btn{background:rgba(var(--accent-rgb),var(--btn-alpha));border:0;padding:8px 12px;border-radius:8px;color:var(--text);cursor:pointer;font-size:13px;transition:filter .12s ease, transform .08s ease}
-    .btn:hover{filter:brightness(1.2)}
-    .btn:active{transform:scale(0.96)}
-    .btn:disabled{opacity:.45;cursor:not-allowed;filter:none;transform:none}
-    .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.08)}
-    .btn:focus-visible, .field:focus-visible, select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-    .modal-backdrop{position:fixed;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.55);z-index:100;padding:calc(var(--tg-safe-top) + 24px) 12px 24px;box-sizing:border-box}
-    /* Long article text can grow past the viewport — the modal scrolls internally instead of
-       the whole box overflowing off-screen (which used to hide the close button entirely). */
-    .modal{background:var(--surface);border-radius:12px;max-width:820px;width:94%;max-height:100%;overflow-y:auto;box-shadow:0 12px 40px rgba(0,0,0,0.65);color:var(--text);position:relative}
-    .modal-topbar{position:sticky;top:0;display:flex;justify-content:flex-end;padding:10px 10px 0;background:var(--surface);z-index:2}
-    .modal-content{padding:0 16px 16px}
-    .modal-content h3{margin:0;font-size:17px;line-height:1.4}
-    .modal .close{background:transparent;border:0;color:var(--muted);cursor:pointer;font-size:20px;line-height:1;padding:4px 6px;border-radius:6px}
-    .modal .close:hover{color:var(--text);background:rgba(255,255,255,0.06)}
-    /* Status toast for setStatus() — brief, non-blocking feedback, styled to match the dark theme */
-    .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--surface);border:1px solid rgba(255,255,255,0.08);color:var(--text);padding:9px 16px;border-radius:999px;z-index:200;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,0.5);max-width:90%;text-align:center}
-    .empty-state{color:var(--muted);text-align:center;padding:40px 16px;font-size:14px}
-    .skeleton{height:14px;background:linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.04));border-radius:6px}
-    /* Shared text-input styling (source URL field, API key field, …) */
-    .field{width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.02);color:var(--text);font-size:14px;box-sizing:border-box}
-    .field::placeholder{color:var(--muted)}
-    .source-select{background:var(--surface);color:var(--text);border:1px solid rgba(255,255,255,0.08);padding:8px 10px;border-radius:8px;font-size:14px}
-    a{color:inherit}
+    .card{padding:12px 14px 4px;border:1px solid var(--line);border-radius:12px;background:var(--surface);cursor:pointer}
+    .card h2{margin:0;font-size:16px;line-height:1.35;font-weight:600}
+    .ttl{display:block;width:100%;padding:0;border:0;border-radius:4px;background:none;font-weight:inherit;text-align:left;overflow-wrap:anywhere}
+    .ttl span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+    .card .desc{margin:8px 0 4px;color:#c4d2ea;cursor:auto}
+    .prose{white-space:pre-line;overflow-wrap:anywhere}
+    .meta{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--muted);font-size:13px}
+    .meta .when{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .stats{display:flex;gap:10px;white-space:nowrap}
+    .btnExpand{margin-left:auto;margin-right:-10px;min-height:44px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--link);font-size:13px}
+    .more{display:block;width:100%;margin-top:12px}
+
+    .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:10px;background:var(--raised);color:var(--text);font-size:15px;font-weight:500;text-decoration:none}
+    .btn.primary{border-color:transparent;background:var(--accent);color:#fff}
+    .btn.small{min-height:36px;padding:4px 12px;font-size:13px}
+    .btn:disabled{opacity:.55;cursor:default}
+    @media (hover:hover){
+      .card:hover{border-color:rgba(159,179,214,.36)}
+      .btn:not(:disabled):hover{filter:brightness(1.15)}
+      .icon-btn:hover{background:var(--raised);color:var(--text)}
+      .btnExpand:hover{text-decoration:underline}
+    }
+
+    .empty{padding:56px 16px;text-align:center;color:var(--muted)}
+    .empty strong{display:block;margin-bottom:4px;color:var(--text);font-size:17px}
+    .empty p{margin:0 auto 20px;max-width:42ch}
+    .skeleton{height:14px;margin-bottom:10px;border-radius:6px;background:var(--raised);animation:pulse 1.4s ease-in-out infinite}
+    @keyframes pulse{50%{opacity:.45}}
+
+    /* Dialogs: bottom sheet on phones, centred window on wide screens */
+    .backdrop{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;padding-top:calc(var(--tg-safe-top) + 24px);background:rgba(2,6,14,.72)}
+    .sheet{display:flex;flex-direction:column;width:100%;max-width:720px;max-height:100%;border-radius:16px 16px 0 0;background:var(--surface);outline:none;animation:rise .18s ease-out}
+    .sheet.narrow{max-width:460px}
+    @keyframes rise{from{transform:translateY(24px);opacity:0}}
+    .sheet-head{flex:none;display:flex;align-items:center;gap:12px;padding:6px 6px 6px 20px;border-bottom:1px solid var(--line);color:var(--muted);font-size:13px}
+    .sheet-head > :first-child{flex:1;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .sheet-head h2{color:var(--text);font-size:17px}
+    .sheet-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px 20px 20px}
+    .sheet-body > h2{margin:0 0 12px;font-size:21px;line-height:1.3;overflow-wrap:anywhere}
+    .sheet-foot{flex:none;display:flex;gap:8px;padding:10px 20px calc(10px + var(--safe-bottom));border-top:1px solid var(--line)}
+    .sheet-foot .btn{flex:1;padding:8px 10px}
+    .article{font-size:16px;line-height:1.6}
+    .hint{margin:12px 0 0;color:var(--muted);font-size:13px}
+    @media (min-width:640px){
+      .backdrop{align-items:center;padding-bottom:24px}
+      .sheet{border-radius:16px}
+      .sheet-foot{justify-content:flex-end;padding-bottom:10px}
+      .sheet-foot .btn{flex:none;padding:8px 16px}
+    }
+
+    .group + .group{margin-top:20px;padding-top:20px;border-top:1px solid var(--line)}
+    .group label{display:block;font-weight:600}
+    .group .hint{margin:2px 0 10px}
+    /* 16px keeps iOS from zooming the page when a field gets focus */
+    .field{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
+    .field::placeholder{color:var(--muted);opacity:.75}
+    .field[aria-invalid=true]{border-color:var(--danger)}
+    .error{margin:6px 0 0;color:var(--danger);font-size:13px}
+    .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+    .group label.check{display:flex;margin-top:10px;line-height:1.35;align-items:center;gap:10px;min-height:44px;font-weight:400;cursor:pointer}
+    .check input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--accent)}
+
+    .toast{position:fixed;left:50%;bottom:calc(76px + var(--safe-bottom));z-index:30;width:max-content;max-width:calc(100% - 32px);transform:translateX(-50%);padding:10px 16px;border:1px solid var(--line);border-radius:10px;background:var(--raised);box-shadow:0 8px 24px rgba(0,0,0,.45);font-size:14px;text-align:center;pointer-events:none}
+    @media (prefers-reduced-motion:reduce){*{animation:none !important}}
   </style>
 </head>
 <body>
-  <div class="app" id="app">
+  <div id="app">
     <header>
-      <div class="title-row">
-        <div>
-          <h1>Моя лента</h1>
-          <div class="user" id="userInfo">Загрузка…</div>
+      <div class="bar wrap">
+        <div class="heading">
+          <h1 id="appTitle">Моя лента</h1>
+          <div class="picker">
+            <select id="sourceSelect" aria-label="Источник новостей"></select>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </div>
         </div>
-        <!-- Sits in the header's own flow (not position:fixed) so it always lines up with the
-             title regardless of how much space Telegram's safe area ends up reserving above. -->
-        <button id="btnTogglePanel" class="btn ghost" title="Показать/скрыть панель" aria-label="Показать/скрыть панель">☰</button>
+        <button id="btnRefresh" class="icon-btn" aria-label="Обновить ленту" title="Обновить">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/></svg>
+        </button>
+        <button id="btnSettings" class="icon-btn" aria-label="Настройки" title="Настройки">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>
+        </button>
       </div>
-  </header>
+    </header>
 
-    <!-- ADDED: Side control panel — moved controls here so they do not overlap news -->
-    <!-- Collapsed by default so the news list is the first thing visible — the ☰ button
-         (setPanelHidden) reveals it on demand rather than always taking up the top of the screen. -->
-    <aside id="controlPanel" class="side-panel hidden" aria-hidden="true">
-      <div style="background:rgba(255,255,255,0.01);padding:10px;border-radius:8px">
-        <div style="margin-bottom:8px"><label style="font-size:13px;color:var(--muted)">Источник</label><br /><select id="sourceSelect" class="source-select" aria-label="Выбор источника" style="width:100%"></select></div>
-        <div style="margin-bottom:8px"><input id="inputFeed" class="field" placeholder="rss:https://example.com/feed.xml или https://api.example.com/news.json" /></div>
-        <div style="display:flex;gap:8px;align-items:center">
-         <button id="btnLoad" class="btn" style="flex:1">Загрузить</button>
-         <button id="btnLoadMore" class="btn ghost">Загрузить ещё</button>
-        </div>
-        <div style="margin-top:12px;display:flex;gap:8px;flex-direction:column">
-         <button id="btnSettings" class="btn ghost">⚙️ Настройки</button>
-         <button id="btnCloseSide" class="btn ghost">Закрыть</button>
-        </div>
-      </div>
-    </aside>
-
-    <main>
+    <main class="wrap">
+      <div id="notice" class="notice" hidden><span id="noticeText"></span><button id="noticeRetry" class="btn small">Повторить</button></div>
       <div id="news" class="news-list"></div>
+      <button id="btnLoadMore" class="btn more" hidden></button>
     </main>
   </div>
 
-  <!-- Compact list row: just a headline + one meta line. Everything else (full text,
-       translate, original link) lives in the detail modal that opens on click. -->
+  <!-- Compact list row: headline + one meta line. Full text, translation and links live in the
+       article dialog; «Раскрыть» shows the text right in the list. -->
   <template id="cardTpl">
-    <div class="card">
-      <h4 class="ttl"></h4>
-      <p class="desc" style="display:none"></p>
+    <article class="card">
+      <h2><button class="ttl"><span></span></button></h2>
+      <div class="desc prose" hidden></div>
       <div class="meta">
-        <div class="source"></div>
-        <div class="stats"></div>
+        <span class="when"></span>
+        <span class="stats"></span>
+        <button class="btnExpand" aria-expanded="false">Раскрыть</button>
       </div>
-      <button class="btn ghost btnExpand" style="margin-top:8px;font-size:12px;padding:5px 10px">Раскрыть</button>
-    </div>
+    </article>
   </template>
 
-  <!-- ADDED: settings modal -->
-  <div id="modalSettings" class="modal-backdrop" style="display:none" role="dialog" aria-modal="true">
-    <div class="modal" role="document" style="max-width:420px">
-      <button class="close" id="settingsClose" aria-label="Закрыть">✕</button>
-      <h3>Настройки</h3>
-        <div style="margin-top:8px">
-          <label style="display:block;margin-bottom:6px;font-size:13px;color:var(--muted)">OpenAI API Key</label>
-          <input id="inputApiKey" class="field" placeholder="sk-..." />
-          <!-- Free fallback translator used when no OpenAI key is set -->
-          <div style="margin-top:8px;font-size:13px;color:var(--muted)"><label><input type="checkbox" id="usePublicTranslate"> Использовать публичный переводчик (без API-ключа)</label></div>
-        <div style="display:flex;gap:8px;margin-top:8px;justify-content:flex-end">
-          <button id="saveApiKey" class="btn">Сохранить</button>
-          <button id="clearApiKey" class="btn ghost">Очистить ключ</button>
-          <button id="clearCache" class="btn ghost">Очистить кэш</button>
+  <div id="detail" class="backdrop" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="detailTitle" tabindex="-1">
+      <div class="sheet-head"><span id="detailMeta"></span><span id="detailStats" class="stats"></span><button class="icon-btn" data-close aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <div class="sheet-body">
+        <h2 id="detailTitle"></h2>
+        <div id="detailBody" class="article prose"></div>
+        <p id="detailHint" class="hint" role="status" hidden></p>
+      </div>
+      <div class="sheet-foot">
+        <button id="btnTranslate" class="btn primary">Перевести</button>
+        <a id="openLink" class="btn" target="_blank" rel="noopener noreferrer">Источник</a>
+        <a id="commentsLink" class="btn" target="_blank" rel="noopener noreferrer">Обсуждение</a>
+      </div>
+    </div>
+  </div>
+
+  <div id="settings" class="backdrop" hidden>
+    <div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" tabindex="-1">
+      <div class="sheet-head"><h2 id="settingsTitle">Настройки</h2><button class="icon-btn" data-close aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <div class="sheet-body">
+        <form id="feedForm" class="group" novalidate>
+          <label for="inputFeed">Своя лента</label>
+          <p class="hint" id="feedHint">Адрес RSS, Atom или JSON. Появится в списке источников.</p>
+          <input id="inputFeed" class="field" type="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://example.com/feed.xml" aria-describedby="feedHint feedError" />
+          <p id="feedError" class="error" role="alert" hidden></p>
+          <div class="row"><button class="btn primary">Открыть ленту</button></div>
+        </form>
+        <form id="keyForm" class="group">
+          <label for="inputApiKey">Ключ OpenAI для перевода</label>
+          <p class="hint">Необязательно. Хранится только на этом устройстве.</p>
+          <input id="inputApiKey" class="field" type="password" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="sk-…" />
+          <div class="row"><button class="btn">Сохранить ключ</button><button type="button" id="clearApiKey" class="btn">Удалить ключ</button></div>
+          <label class="check"><input type="checkbox" id="usePublicTranslate" /> Без ключа переводить бесплатно через MyMemory</label>
+        </form>
+        <div class="group">
+          <strong>Сохранённые новости</strong>
+          <p class="hint">Копии лент для чтения, когда источник не отвечает.</p>
+          <button id="clearCache" class="btn">Очистить</button>
         </div>
       </div>
     </div>
   </div>
 
-  <div id="modalRoot" style="display:none"></div>
-  <!-- Brief status toast (loading/error/success messages), populated by setStatus() -->
-  <div id="statusToast" class="toast" style="display:none"></div>
+  <div id="toast" class="toast" role="status" hidden></div>
 
   <script>
-    // Minimal Telegram.WebApp shim for local testing
-    window.Telegram = window.Telegram || { WebApp: { initData: null, initDataUnsafe: {}, platform: 'web' }};
+    'use strict';
+    const $ = id => document.getElementById(id);
+    const tg = () => window.Telegram && window.Telegram.WebApp;
+    // Outside Telegram the SDK still defines WebApp, but reports platform "unknown".
+    const inTelegram = () => !!tg() && tg().platform !== 'unknown';
 
-  // LocalStorage keys
-  const LS_LAST = 'tg_minapp_last_v1';
-
-    // Config: change to your feed. Supports 'rss:<URL>' or 'https://.../json'
-    let fetchUrl = 'rss:https://rss.nytimes.com/services/xml/rss/nyt/World.xml';
-
-    // Selected source storage
+    /* ---------- Storage (may throw in private mode / when full) ---------- */
+    const store = {
+      get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
+      set(k,v){ try{ localStorage.setItem(k,v); }catch(e){ console.warn('storage', e); } },
+      del(k){ try{ localStorage.removeItem(k); }catch(e){} }
+    };
     const LS_SRC = 'tg_minapp_src_v1';
+    const LS_CUSTOM = 'tg_minapp_custom_v1';
+    const LS_CACHE = 'tg_minapp_cache_v2'; // { [feedUrl]: { at, items } }
+    const LS_KEY = 'OPENAI_API_KEY';
+    const LS_PUBLIC = 'tg_minapp_use_public_translate';
 
-    // Available sources (id, name, url). URLs are prefixed with 'rss:' when they are RSS feeds.
+    /* ---------- Sources ---------- */
+    // Reuters, AP and CNN have no usable public RSS any more (bot walls / a feed frozen in 2023),
+    // so their headlines come through Google News.
+    const googleNews = site => 'https://news.google.com/rss/search?q=site:' + site + '+when:1d&hl=en-US&gl=US&ceid=US:en';
     const SOURCES = [
-      {id:'bbc', name:'BBC News', url:'rss:https://feeds.bbci.co.uk/news/rss.xml'},
-      {id:'cnn', name:'CNN', url:'rss:http://rss.cnn.com/rss/edition.rss'},
-      {id:'guardian', name:'The Guardian', url:'rss:https://www.theguardian.com/world/rss'},
-      {id:'reuters', name:'Reuters', url:'rss:https://www.reuters.com/tools/rss'},
-      {id:'aljazeera', name:'Al Jazeera', url:'rss:https://www.aljazeera.com/xml/rss/all.xml'},
-      {id:'bloomberg', name:'Bloomberg', url:'rss:https://www.bloomberg.com/feed/podcast/etf.xml'},
-      {id:'techcrunch', name:'TechCrunch', url:'rss:https://techcrunch.com/feed/'},
-      {id:'verge', name:'The Verge', url:'rss:https://www.theverge.com/rss/index.xml'},
-      {id:'hn', name:'Hacker News', url:'rss:https://hnrss.org/frontpage'},
-      {id:'coindesk', name:'CoinDesk', url:'rss:https://www.coindesk.com/arc/outboundfeeds/rss/'},
-      {id:'cointelegraph', name:'CoinTelegraph', url:'rss:https://cointelegraph.com/rss'},
-      {id:'ft', name:'Financial Times', url:'rss:https://www.ft.com/?format=rss'},
-      {id:'nytimes', name:'The New York Times', url:'rss:https://rss.nytimes.com/services/xml/rss/nyt/World.xml'},
-      {id:'ap', name:'Associated Press', url:'rss:https://apnews.com/hub/ap-top-news?outputType=RSS'},
-      {id:'npr', name:'NPR', url:'rss:https://feeds.npr.org/1001/rss.xml'},
-      {id:'wired', name:'Wired', url:'rss:https://www.wired.com/feed/rss'},
-      {id:'arstechnica', name:'Ars Technica', url:'rss:http://feeds.arstechnica.com/arstechnica/index'},
-      {id:'engadget', name:'Engadget', url:'rss:https://www.engadget.com/rss.xml'},
-      {id:'euronews', name:'Euronews', url:'rss:https://www.euronews.com/rss?level=2&name=home'},
-      {id:'dw', name:'DW', url:'rss:https://rss.dw.com/rdf/rss-en-all'},
-      {id:'guardian-tech', name:'The Guardian - Tech', url:'rss:https://www.theguardian.com/uk/technology/rss'},
-      {id:'techmcr', name:'Techmeme', url:'rss:https://www.techmeme.com/feed.xml'},
-      {id:'eng', name:'Engage (examples)', url:'rss:https://feeds.feedburner.com/TechCrunch/'},
-      {id:'bbc-world', name:'BBC World', url:'rss:https://feeds.bbci.co.uk/news/world/rss.xml'}
+      {id:'nytimes', name:'The New York Times', url:'https://rss.nytimes.com/services/xml/rss/nyt/World.xml'},
+      {id:'bbc', name:'BBC News', url:'https://feeds.bbci.co.uk/news/rss.xml'},
+      {id:'bbc-world', name:'BBC World', url:'https://feeds.bbci.co.uk/news/world/rss.xml'},
+      {id:'cnn', name:'CNN', url:googleNews('cnn.com')},
+      {id:'guardian', name:'The Guardian', url:'https://www.theguardian.com/world/rss'},
+      {id:'reuters', name:'Reuters', url:googleNews('reuters.com')},
+      {id:'ap', name:'Associated Press', url:googleNews('apnews.com')},
+      {id:'aljazeera', name:'Al Jazeera', url:'https://www.aljazeera.com/xml/rss/all.xml'},
+      {id:'npr', name:'NPR', url:'https://feeds.npr.org/1001/rss.xml'},
+      {id:'euronews', name:'Euronews', url:'https://www.euronews.com/rss?level=2&name=home'},
+      {id:'dw', name:'DW', url:'https://rss.dw.com/rdf/rss-en-all'},
+      {id:'bloomberg', name:'Bloomberg', url:'https://feeds.bloomberg.com/markets/news.rss'},
+      {id:'ft', name:'Financial Times', url:'https://www.ft.com/?format=rss'},
+      {id:'coindesk', name:'CoinDesk', url:'https://www.coindesk.com/arc/outboundfeeds/rss/'},
+      {id:'cointelegraph', name:'CoinTelegraph', url:'https://cointelegraph.com/rss'},
+      {id:'hn', name:'Hacker News', url:'https://hnrss.org/frontpage'},
+      {id:'techcrunch', name:'TechCrunch', url:'https://techcrunch.com/feed/'},
+      {id:'verge', name:'The Verge', url:'https://www.theverge.com/rss/index.xml'},
+      {id:'wired', name:'Wired', url:'https://www.wired.com/feed/rss'},
+      {id:'arstechnica', name:'Ars Technica', url:'http://feeds.arstechnica.com/arstechnica/index'},
+      {id:'engadget', name:'Engadget', url:'https://www.engadget.com/rss.xml'},
+      {id:'guardian-tech', name:'The Guardian: Tech', url:'https://www.theguardian.com/uk/technology/rss'},
+      {id:'techmcr', name:'Techmeme', url:'https://www.techmeme.com/feed.xml'}
     ];
-
-    // Populate the source selector and wire persistence
-    function loadSources(){
-      const sel = document.getElementById('sourceSelect'); if(!sel) return;
-      sel.innerHTML = '';
-      const placeholder = document.createElement('option'); placeholder.value = ''; placeholder.textContent = 'Выберите источник...'; sel.appendChild(placeholder);
-      SOURCES.forEach(s=>{ const o = document.createElement('option'); o.value = s.id; o.textContent = s.name; sel.appendChild(o); });
-      // restore selection
-      const saved = localStorage.getItem(LS_SRC);
-      if(saved){ sel.value = saved; const src = SOURCES.find(x=>x.id===saved); if(src){ fetchUrl = src.url; document.getElementById('inputFeed').value = fetchUrl; }}
-      sel.addEventListener('change', (e)=>{
-        const id = e.target.value; if(!id) return;
-        localStorage.setItem(LS_SRC, id);
-        const src = SOURCES.find(x=>x.id===id);
-        if(src){
-          // clear current list immediately for UX, then load new source
-          news = []; displayedCount = 0; renderNews();
-          fetchUrl = src.url; document.getElementById('inputFeed').value = fetchUrl; loadNews(src.url);
-        }
-      });
-  // selection change already triggers load; no top reload button present
+    function customSource(){
+      const url = store.get(LS_CUSTOM);
+      if(!url) return null;
+      let name = 'Своя лента';
+      try{ name = new URL(url).hostname.replace(/^www\./,''); }catch(e){}
+      return { id:'custom', name, url };
     }
+    function allSources(){ const c = customSource(); return c ? [c, ...SOURCES] : SOURCES; }
 
-    // Load news by source id (modular entrypoint)
-    function loadNewsById(sourceId){
-      const src = SOURCES.find(s=>s.id === sourceId);
-      if(!src){ setStatus('Источник не найден'); return; }
-      try{ localStorage.setItem(LS_SRC, sourceId); fetchUrl = src.url; document.getElementById('inputFeed').value = fetchUrl; news = []; displayedCount = 0; renderNews(); loadNews(src.url); }
-      catch(e){ console.error('loadNewsById', e); setStatus('Ошибка при загрузке источника'); }
+    /* ---------- Text helpers ---------- */
+    // Feed HTML → plain text, entities included ("NYT &gt; World" → "NYT > World"). The parsed
+    // document is inert: scripts don't run and images don't load.
+    function toText(html){
+      if(!html) return '';
+      const spaced = String(html).replace(/<br\s*\/?>|<\/(p|div|li|h\d|blockquote)>/gi, '$& ');
+      const doc = new DOMParser().parseFromString(spaced, 'text/html');
+      doc.querySelectorAll('script,style').forEach(n => n.remove());
+      return doc.body.textContent.replace(/\s+/g,' ').trim();
     }
+    function httpUrl(value){
+      try{ const u = new URL(String(value).trim()); return /^https?:$/.test(u.protocol) ? u.href : ''; }catch(e){ return ''; }
+    }
+    const hostOf = url => { try{ return new URL(url).hostname; }catch(e){ return ''; } };
+    function parseDate(value){
+      if(!value) return null;
+      // rss2json sends UTC as "2026-01-31 12:00:00", without saying it's UTC
+      const s = String(value).trim().replace(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)$/, '$1T$2Z');
+      const t = Date.parse(s);
+      return Number.isNaN(t) ? null : t;
+    }
+    function timeAgo(t){
+      if(!t) return '';
+      const min = Math.floor((Date.now() - t) / 60000);
+      if(min < 1) return 'только что';
+      if(min < 60) return min + ' мин назад';
+      if(min < 24*60) return Math.floor(min/60) + ' ч назад';
+      const d = new Date(t), sameYear = d.getFullYear() === new Date().getFullYear();
+      return d.toLocaleDateString('ru-RU', sameYear ? {day:'numeric',month:'short'} : {day:'numeric',month:'short',year:'numeric'});
+    }
+    const isRussian = text => (text.match(/[а-яё]/gi) || []).length > (text.match(/[a-z]/gi) || []).length;
 
-  // Small mock fallback
-  const BASE_NEWS = [{id:'m1',title:'Пример новости',summary:'Короткое описание',translation_ru: undefined,link:'#',source:'Пример'}];
-
-  let news = [];
-  let isLoading = false;
-  // pagination / UI state
-  const PAGE_SIZE = 10;
-  let displayedCount = 0; // how many items currently rendered
-
-  const $ = (sel,root=document)=>root.querySelector(sel);
-
-    // Utilities
-  // lightweight status: log + show debug banner if exists
-  let statusHideTimer = null;
-  function setStatus(text){
-    try{
-      const toast = document.getElementById('statusToast');
-      if(toast){
-        toast.style.display = 'block'; toast.textContent = text;
-        if(statusHideTimer) clearTimeout(statusHideTimer);
-        statusHideTimer = setTimeout(()=>{ toast.style.display = 'none'; }, 2500);
-      }
-    }catch(e){}
-    console.log('[status]', text);
-  }
-
-    // Fetch helpers
-    async function fetchWithTimeout(url, opts={}, ms=12000){
+    /* ---------- Feed loading ---------- */
+    async function fetchWithTimeout(url, opts = {}, ms = 12000){
       const controller = new AbortController();
-      const id = setTimeout(()=>controller.abort(), ms);
-      try{ const res = await fetch(url, {...opts, signal:controller.signal}); clearTimeout(id); return res; } catch(e){ clearTimeout(id); throw e; }
-    }
-
-    // Map parsed RSS/Atom <item>/<entry> nodes into our article shape.
-    // Some feeds (e.g. hnrss.org) don't carry article text at all — their <description> is just
-    // "Article URL / Comments URL / Points / # Comments" boilerplate. Dumping that as a summary
-    // reads as broken text, so we detect it and turn it into proper structured stats instead.
-    function parseLinkPostMeta(rawHtml){
-      if(!rawHtml) return null;
-      const pointsMatch = rawHtml.match(/Points:\s*(\d+)/i);
-      const commentsCountMatch = rawHtml.match(/#\s*Comments:\s*(\d+)/i);
-      if(!pointsMatch && !commentsCountMatch) return null;
-      const commentsUrlMatch = rawHtml.match(/Comments URL:\s*<a[^>]*href="([^"]+)"/i);
-      return {
-        points: pointsMatch ? parseInt(pointsMatch[1],10) : null,
-        commentsCount: commentsCountMatch ? parseInt(commentsCountMatch[1],10) : null,
-        commentsUrl: commentsUrlMatch ? commentsUrlMatch[1] : null
-      };
-    }
-
-    // Shared shape-builder for an article, used by every feed source (raw RSS/Atom XML,
-    // rss2json, and plain custom JSON feeds) so the linkMeta/safeSummary logic — and any
-    // future fix to it — lives in exactly one place instead of three near-identical copies.
-    // Aggregator feeds like Techmeme point <link> at their OWN permalink page (a page that's
-    // just a list of the day's headlines), while the real publisher's URL is only mentioned as
-    // an <a href> inside the description. Trying to parse the aggregator's own page for full
-    // text (a) can never work (it's a links list, not an article) and (b) our looksLikeNavJunk
-    // check correctly rejects it — so it silently does nothing. Prefer that embedded external
-    // link whenever it points to a different site than the feed's own link.
-    function extractExternalLink(rawHtml, ownLink){
-      if(!rawHtml) return null;
-      const match = rawHtml.match(/<a[^>]*href="(https?:\/\/[^"]+)"/i);
-      if(!match) return null;
+      // Cleared only after the body is read, so a stalled download also times out.
+      const id = setTimeout(() => controller.abort(), ms);
       try{
-        const candidateHost = new URL(match[1]).host;
-        const ownHost = ownLink ? new URL(ownLink).host : null;
-        if(ownHost && candidateHost === ownHost) return null;
-        return match[1];
-      }catch(e){ return null; }
+        const res = await fetch(url, {...opts, signal:controller.signal});
+        const body = await res.text();
+        if(!res.ok) throw new Error(hostOf(url) + ' returned ' + res.status);
+        return body;
+      } finally { clearTimeout(id); }
     }
 
-    function buildArticle({ id, rawTitle, rawSummary, link, source, commentsUrl }){
-      rawTitle = rawTitle || 'Без названия';
-      rawSummary = rawSummary || '';
-      const linkMeta = parseLinkPostMeta(rawSummary);
-      const safeSummary = linkMeta ? '' : (sanitizeSummary(rawSummary) || sanitizeSummary(rawTitle) || '');
-      const resolvedLink = extractExternalLink(rawSummary, link) || link || '#';
+    // Some feeds (e.g. hnrss.org) carry "Points: N / # Comments: N" boilerplate instead of text;
+    // show those as stats rather than as a broken-looking summary.
+    function parseLinkPostMeta(html){
+      const num = re => { const m = html.match(re); return m ? parseInt(m[1],10) : null; };
+      const points = num(/Points:\s*(\d+)/i), comments = num(/#\s*Comments:\s*(\d+)/i);
+      if(points === null && comments === null) return null;
+      const url = html.match(/Comments URL:\s*<a[^>]*href="([^"]+)"/i);
+      return { points, comments, url: url ? url[1] : '' };
+    }
+    // Techmeme links to its own list page; the publisher's URL is the first link in the description.
+    // Only there: in ordinary feeds the first external link is just something the article cites.
+    function resolveLink(link, html){
+      const own = httpUrl(link);
+      if(!/(^|\.)techmeme\.com$/.test(hostOf(own))) return own;
+      const m = html.match(/<a[^>]*href="(https?:\/\/[^"]+)"/i);
+      return (m && httpUrl(m[1])) || own;
+    }
+    function buildArticle({ title, html, link, date, source, commentsUrl }){
+      html = String(html || '');
+      const stats = parseLinkPostMeta(html);
+      let cleanTitle = toText(title) || 'Без названия';
+      const resolved = resolveLink(link, html);
+      let summary = stats ? '' : toText(html);
+      if(hostOf(resolved) === 'news.google.com'){
+        cleanTitle = cleanTitle.replace(/\s+-\s+[^-]+$/, ''); // "Headline - Reuters"
+        summary = ''; // only repeats the headline
+      }
       return {
-        id,
-        title: sanitizeSummary(rawTitle) || 'Без названия',
-        summary: safeSummary,
-        points: linkMeta ? linkMeta.points : null,
-        commentsCount: linkMeta ? linkMeta.commentsCount : null,
-        commentsUrl: commentsUrl || (linkMeta && linkMeta.commentsUrl) || null,
-        translation_ru: undefined,
-        link: resolvedLink,
-        source: source || 'RSS'
+        title: cleanTitle, summary, link: resolved, source: toText(source), date: parseDate(date),
+        points: stats ? stats.points : null,
+        comments: stats ? stats.comments : null,
+        commentsUrl: httpUrl(commentsUrl) || (stats && httpUrl(stats.url)) || ''
       };
     }
-
-    function mapRssXmlItems(doc){
-      const items = Array.from(doc.querySelectorAll('item,entry'));
-      if(!items.length) throw new Error('no items parsed from RSS');
-      const feedTitle = doc.querySelector('channel > title')?.textContent || 'RSS';
-      return items.map((it,i)=>{
-        const rawTitle = it.querySelector('title')?.textContent;
+    function parseFeedXml(xml){
+      const doc = new DOMParser().parseFromString(xml.trim(), 'application/xml');
+      const nodes = [...doc.querySelectorAll('item,entry')];
+      if(!nodes.length) throw new Error('no items in feed');
+      const feedTitle = doc.querySelector('channel > title, feed > title')?.textContent;
+      return nodes.map(n => {
+        // Direct children only, so <media:title> inside <media:content> can't win over <title>
+        const child = (...names) => { for(const name of names){ const el = [...n.children].find(c => c.nodeName === name); if(el) return el; } return null; };
+        const text = (...names) => child(...names)?.textContent || '';
+        const atomLink = [...n.children].find(c => c.nodeName === 'link' && c.getAttribute('href') && (c.getAttribute('rel') || 'alternate') === 'alternate');
         return buildArticle({
-          id: 'rss-' + (it.querySelector('guid')?.textContent || i + '-' + (rawTitle||'')),
-          rawTitle,
-          rawSummary: it.querySelector('description')?.textContent || it.querySelector('summary')?.textContent || '',
-          link: it.querySelector('link')?.textContent || it.querySelector('id')?.textContent || '#',
+          title: text('title'),
+          html: text('description','summary','content','content:encoded'),
+          link: atomLink ? atomLink.getAttribute('href') : (text('link') || text('guid','id')),
+          date: text('pubDate','published','updated','dc:date'),
           source: feedTitle,
-          commentsUrl: it.querySelector('comments')?.textContent
+          commentsUrl: text('comments')
         });
       });
     }
-
-    async function fetchViaAllOriginsRaw(rssUrl){
-      const res = await fetchWithTimeout('https://api.allorigins.win/raw?url=' + encodeURIComponent(rssUrl), {}, 9000);
-      if(!res.ok) throw new Error('allorigins-raw returned ' + res.status);
-      const txt = await res.text();
-      return mapRssXmlItems(new DOMParser().parseFromString(txt, 'application/xml'));
+    async function viaRss2Json(url){
+      const j = JSON.parse(await fetchWithTimeout('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(url), {}, 9000));
+      if(j.status !== 'ok' || !j.items || !j.items.length) throw new Error('rss2json: ' + (j.message || 'no items'));
+      return j.items.map(it => buildArticle({ title:it.title, html:it.description, link:it.link, date:it.pubDate, source:j.feed && j.feed.title }));
     }
-
-    async function fetchViaAllOriginsJson(rssUrl){
-      const res = await fetchWithTimeout('https://api.allorigins.win/get?url=' + encodeURIComponent(rssUrl), {}, 9000);
-      if(!res.ok) throw new Error('allorigins-json returned ' + res.status);
-      const j = await res.json();
-      const txt = (j && (j.contents || j.contents_text || j.contents_html)) || JSON.stringify(j);
-      return mapRssXmlItems(new DOMParser().parseFromString(txt, 'application/xml'));
+    // Jina's Reader (also used for article text) passes feeds through untouched in "html" mode.
+    async function viaReader(url){
+      return parseFeedXml(await fetchWithTimeout('https://r.jina.ai/' + url, { headers:{'X-Return-Format':'html'} }, 15000));
     }
-
-    // rss2json is purpose-built for RSS (no XML parsing needed) and is often faster than a generic CORS proxy.
-    async function fetchViaRss2Json(rssUrl){
-      const res = await fetchWithTimeout('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(rssUrl), {}, 9000);
-      if(!res.ok) throw new Error('rss2json returned ' + res.status);
-      const j = await res.json();
-      if(j.status !== 'ok' || !Array.isArray(j.items) || !j.items.length) throw new Error('rss2json: no items');
-      const feedTitle = (j.feed && j.feed.title) || 'RSS';
-      return j.items.map((it,i)=>buildArticle({
-        id: 'rss-' + (it.guid || i + '-' + (it.title||'')),
-        rawTitle: it.title,
-        rawSummary: it.description || '',
-        link: it.link || '#',
-        source: feedTitle
+    async function fetchRss(url){
+      try{ return await viaRss2Json(url); }
+      catch(e){ console.warn('rss2json failed, trying Reader', e); return viaReader(url); }
+    }
+    async function fetchCustom(url){
+      let body;
+      try{ body = await fetchWithTimeout(url); }
+      catch(e){ return fetchRss(url); } // usually CORS — go through the proxies
+      let j;
+      try{ j = JSON.parse(body); }
+      catch(e){ return parseFeedXml(body); }
+      const items = Array.isArray(j) ? j : j.items || j.articles;
+      if(!Array.isArray(items) || !items.length) throw new Error('no items in JSON');
+      return items.map(it => buildArticle({
+        title: it.title || it.name,
+        html: it.content_html || it.summary || it.description || it.content_text || it.excerpt,
+        link: it.url || it.link,
+        date: it.date_published || it.publishedAt || it.pubDate || it.date,
+        source: typeof it.source === 'string' ? it.source : (it.source && it.source.name) || j.title
       }));
     }
 
-    async function fetchRssViaAllOrigins(rssUrl){
-      // Fire all sources in parallel and take whichever succeeds first — much faster
-      // than the old sequential retry loop, since a slow/rate-limited proxy no longer
-      // blocks the others.
-      setStatus('Загрузка (несколько источников параллельно)...');
+    function readCache(){ try{ return JSON.parse(store.get(LS_CACHE)) || {}; }catch(e){ return {}; } }
+    function writeCache(url, items){
+      const entries = Object.entries({ ...readCache(), [url]:{ at:Date.now(), items:items.slice(0,30) } });
+      entries.sort((a,b) => b[1].at - a[1].at);
+      store.set(LS_CACHE, JSON.stringify(Object.fromEntries(entries.slice(0,6))));
+    }
+
+    /* ---------- Feed state & rendering ---------- */
+    const PAGE_SIZE = 10;
+    let current = null;  // selected source
+    let news = [];
+    let shown = 0;
+    let loadSeq = 0;     // ignores answers from a source the user has already left
+
+    function selectSource(id){
+      const list = allSources();
+      current = list.find(s => s.id === id) || SOURCES[0];
+      const sel = $('sourceSelect');
+      sel.replaceChildren(...list.map(s => new Option(s.name, s.id)));
+      sel.value = current.id;
+      store.set(LS_SRC, current.id);
+      window.scrollTo(0,0);
+      load({ fresh:true });
+    }
+
+    async function load({ fresh = false } = {}){
+      const seq = ++loadSeq, src = current;
+      const cached = readCache()[src.url];
+      $('notice').hidden = true;
+      $('btnRefresh').classList.add('busy');
+      $('news').setAttribute('aria-busy','true');
+      // Show the saved copy at once and refresh it in the background
+      if(fresh) showNews(cached ? cached.items : []);
+      if(!news.length) renderSkeleton();
       try{
-        const items = await Promise.any([
-          fetchViaRss2Json(rssUrl),
-          fetchViaAllOriginsRaw(rssUrl),
-          fetchViaAllOriginsJson(rssUrl)
-        ]);
-        setStatus('Готово');
-        return items;
-      }catch(aggErr){
-        console.warn('fetchRssViaAllOrigins: all sources failed', aggErr);
-        setStatus('Ошибка загрузки RSS (все источники недоступны)');
-        throw (aggErr && aggErr.errors && aggErr.errors[0]) || aggErr;
+        const items = await (src.id === 'custom' ? fetchCustom(src.url) : fetchRss(src.url));
+        if(seq !== loadSeq) return;
+        writeCache(src.url, items);
+        // Leave an unchanged list alone, so texts opened by the reader stay open
+        const same = items.length === news.length && items.every((it,i) => it.title === news[i].title);
+        if(!same) showNews(items);
+        else if(!fresh) toast('Новых новостей нет');
+      }catch(err){
+        if(seq !== loadSeq) return;
+        console.error('load', err);
+        if(news.length){
+          $('noticeText').textContent = 'Не удалось обновить.' + (cached ? ' Копия сохранена ' + timeAgo(cached.at) + '.' : '');
+          $('notice').hidden = false;
+        } else renderError(src);
+      }finally{
+        if(seq === loadSeq){ $('btnRefresh').classList.remove('busy'); $('news').removeAttribute('aria-busy'); }
       }
     }
 
-    async function loadNews(url){
-      isLoading = true; renderNews();
-      setStatus('Загрузка...');
-      let items = [];
-      try{
-        if(!url) url = fetchUrl;
-        if(url.startsWith('rss:')){
-          const r = url.slice(4);
-          items = await fetchRssViaAllOrigins(r);
-        } else {
-          const res = await fetchWithTimeout(url, {}, 12000);
-          items = await res.json();
-          // normalize if coming as {items:[]}
-          if(Array.isArray(items.items)) items = items.items;
-          items = items.map((it,i)=>buildArticle({
-            id: it.id || it.guid || 'j-' + i,
-            rawTitle: it.title || it.name,
-            rawSummary: it.summary || it.description || it.excerpt || '',
-            link: it.url || it.link || '#',
-            source: it.source || it.feed || 'JSON'
-          }));
-        }
-        news = items.length ? items : BASE_NEWS;
-        // reset pagination
-        displayedCount = Math.min(PAGE_SIZE, news.length);
-        localStorage.setItem(LS_LAST, JSON.stringify(news));
-        setStatus('Готово');
-      } catch(err){
-        console.error('loadNews', err);
-        setStatus('Ошибка, используем кэш');
-        const cached = JSON.parse(localStorage.getItem(LS_LAST) || 'null');
-        news = cached && cached.length ? cached : BASE_NEWS;
-        displayedCount = Math.min(PAGE_SIZE, news.length);
-      } finally{
-        isLoading = false; renderNews();
-      }
+    function showNews(items){
+      news = items; shown = 0;
+      $('news').replaceChildren();
+      renderMore();
     }
-
-    // Render
-    // Renders points/comments-count pills for link-only posts (see parseLinkPostMeta).
-    function renderStats(container, it){
-      container.innerHTML = '';
-      if(typeof it.points === 'number'){
-        const s = document.createElement('span'); s.className = 'stat points'; s.textContent = '▲ ' + it.points;
-        container.appendChild(s);
-      }
-      if(typeof it.commentsCount === 'number'){
-        const s = document.createElement('span'); s.className = 'stat comments'; s.textContent = '💬 ' + it.commentsCount;
-        container.appendChild(s);
-      }
+    function renderMore(){
+      const next = news.slice(shown, shown + PAGE_SIZE);
+      const cards = next.map(renderCard);
+      $('news').append(...cards);
+      shown += next.length;
+      const left = news.length - shown;
+      $('btnLoadMore').hidden = left <= 0;
+      $('btnLoadMore').textContent = 'Показать ещё ' + Math.min(left, PAGE_SIZE);
+      return cards;
     }
+    function renderSkeleton(){
+      $('btnLoadMore').hidden = true;
+      $('news').replaceChildren(...Array.from({length:6}, () => {
+        const el = document.createElement('div'); el.className = 'card'; el.setAttribute('aria-hidden','true');
+        el.innerHTML = '<div class="skeleton" style="width:92%"></div><div class="skeleton" style="width:64%"></div><div class="skeleton" style="width:24%"></div>';
+        return el;
+      }));
+    }
+    function renderError(src){
+      const el = document.createElement('div'); el.className = 'empty'; el.setAttribute('role','alert');
+      const title = document.createElement('strong'); title.textContent = 'Не удалось загрузить ' + src.name;
+      const p = document.createElement('p'); p.textContent = src.id === 'custom' ? 'Проверьте адрес ленты в настройках или выберите другой источник вверху.' : 'Проверьте соединение или выберите другой источник вверху.';
+      const btn = document.createElement('button'); btn.className = 'btn primary'; btn.textContent = 'Повторить';
+      btn.addEventListener('click', () => load());
+      el.append(title, p, btn);
+      $('news').replaceChildren(el);
+    }
+    function renderStats(el, it){
+      const stat = (icon, n, label) => { const s = document.createElement('span'); s.textContent = icon + ' ' + n; s.title = label; return s; };
+      el.replaceChildren(...[
+        it.points !== null && stat('▲', it.points, 'Баллы'),
+        it.comments !== null && stat('💬', it.comments, 'Комментарии')
+      ].filter(Boolean));
+    }
+    const metaLine = it => [current.id === 'custom' ? it.source : current.name, timeAgo(it.date)].filter(Boolean).join(' · ');
 
-    function renderNews(){
-      const root = $('#news'); root.innerHTML = '';
-      if(isLoading){
-        for(let i=0;i<4;i++){
-          const s = document.createElement('div'); s.className='card'; s.innerHTML='<div class="skeleton" style="width:60%"></div><div style="height:8px"></div><div class="skeleton" style="width:90%"></div>'; root.appendChild(s);
-        }
-        return;
-      }
-      // render only up to displayedCount for 'Load more' pagination
-      const list = news.slice(0, displayedCount);
-      if(!list.length){
-        const empty = document.createElement('div'); empty.className = 'empty-state';
-        empty.textContent = 'Пока нет новостей — выберите источник в панели слева.';
-        root.appendChild(empty);
-        return;
-      }
-      const frag = document.createDocumentFragment();
-      list.forEach(it=>{
-        const tpl = document.getElementById('cardTpl');
-        const node = tpl.content.firstElementChild.cloneNode(true);
-        node.querySelector('.ttl').textContent = it.title;
-        renderStats(node.querySelector('.stats'), it);
-        node.querySelector('.source').textContent = it.source || '';
-        // Tapping the card opens the full detail modal (translate, original link, discussion).
-        node.addEventListener('click', (ev)=>{ if(ev.ctrlKey||ev.metaKey){ window.open(it.link,'_blank'); } else openDetail(it); });
-
-        // "Раскрыть" expands the text right in the list, without opening the modal. If the
-        // feed gave us no real text (e.g. Hacker News), this is also what triggers parsing the
-        // actual article page — same extractor and shared promise as the modal uses.
-        const descEl = node.querySelector('.desc');
-        const expandBtn = node.querySelector('.btnExpand');
-        let expanded = false;
-        expandBtn.addEventListener('click', (ev)=>{
-          ev.stopPropagation();
-          expanded = !expanded;
-          expandBtn.textContent = expanded ? 'Свернуть' : 'Раскрыть';
-          if(!expanded){ descEl.style.display = 'none'; return; }
-          descEl.style.display = 'block';
-          if(it.summary) renderExpandableText(descEl, it.summary);
-          else descEl.textContent = it.link && it.link.startsWith('http') ? 'Загружаем текст статьи…' : 'Текст недоступен.';
-          const articlePromise = ensureArticleFetch(it);
-          if(articlePromise){
-            articlePromise.then(summary=>{
-              if(expanded) renderExpandableText(descEl, summary);
-            }).catch(err=>{
-              console.warn('fetchArticleExcerpt failed', err);
-              if(expanded && !it.summary) descEl.textContent = 'Полный текст недоступен — откройте новость, там есть ссылка на источник.';
-            });
-          }
-        });
-        frag.appendChild(node);
+    function renderCard(it){
+      const card = $('cardTpl').content.firstElementChild.cloneNode(true);
+      const q = s => card.querySelector(s);
+      q('.ttl span').textContent = it.title;
+      q('.when').textContent = timeAgo(it.date) || it.source;
+      renderStats(q('.stats'), it);
+      const desc = q('.desc'), btn = q('.btnExpand');
+      card.addEventListener('click', e => {
+        if(e.target.closest('.btnExpand, .desc')) return; // reading or selecting text isn't "open"
+        if((e.ctrlKey || e.metaKey) && it.link) window.open(it.link, '_blank', 'noopener');
+        else openDetail(it);
       });
-      root.appendChild(frag);
-      // toggle Load more button
-      const moreBtn = document.getElementById('btnLoadMore');
-      if(moreBtn) moreBtn.disabled = displayedCount >= news.length;
-    }
-
-    /* ADDED: Translation prompt builder and requestTranslate moved into main script (was previously injected into template) */
-    function buildTranslationPrompt(text){
-      // gpt-5-mini easily handles a full article in one request — cap only matches the
-      // max length we ever extract (see fetchArticleExcerpt), not an arbitrary short blurb.
-      const snippet = (text || '').toString().trim().slice(0, 8000);
-      return `Переведи ТОЛЬКО на русский язык следующий текст. Нельзя добавлять заголовки, комментарии или факты, которых нет в тексте. Ответь строго в JSON: {"translation_ru":"..."}. Текст:\n${snippet}`;
-    }
-
-    const LS_USE_PUBLIC_TRANSLATE = 'tg_minapp_use_public_translate';
-    // Default to on: translation should work out of the box, without requiring a paid API key.
-    function publicTranslateEnabled(){ return localStorage.getItem(LS_USE_PUBLIC_TRANSLATE) !== '0'; }
-
-    // MyMemory's free tier hard-caps a single request at 500 chars (longer ones get rejected
-    // outright), so a full article has to go over in chunks — split on sentence boundaries
-    // where possible so we don't cut mid-sentence.
-    function splitIntoChunks(text, maxLen){
-      const sentences = text.match(/[^.!?\n]+[.!?\n]*/g) || [text];
-      const chunks = []; let current = '';
-      for(const s of sentences){
-        if((current + s).length > maxLen){
-          if(current) chunks.push(current.trim());
-          if(s.length > maxLen){
-            for(let i=0;i<s.length;i+=maxLen) chunks.push(s.slice(i,i+maxLen).trim());
-            current = '';
-          } else { current = s; }
-        } else { current += s; }
-      }
-      if(current.trim()) chunks.push(current.trim());
-      return chunks.filter(Boolean);
-    }
-
-    // Free translation fallback via MyMemory's public API (no key required).
-    async function publicTranslate(text){
-      const q = text.slice(0, 500); // defense-in-depth; callers should already chunk to this size
-      const url = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(q) + '&langpair=en|ru';
-      const res = await fetchWithTimeout(url, {}, 10000);
-      if(!res.ok) throw new Error('mymemory returned ' + res.status);
-      const j = await res.json();
-      const out = j && j.responseData && j.responseData.translatedText;
-      if(!out) throw new Error('mymemory: empty translation');
-      return out;
-    }
-
-    // Translate arbitrarily long text via MyMemory by chunking it and translating each
-    // piece in turn, then stitching the results back together.
-    async function publicTranslateLong(text){
-      const chunks = splitIntoChunks(text, 450);
-      const results = new Array(chunks.length);
-      // A handful of chunks in flight at once — fast enough that a full article doesn't take
-      // one round-trip per chunk, without hammering a free, unauthenticated API with an
-      // unbounded burst of concurrent requests.
-      const CONCURRENCY = 3;
-      let next = 0;
-      async function worker(){
-        while(next < chunks.length){
-          const i = next++;
-          results[i] = await publicTranslate(chunks[i]);
-        }
-      }
-      await Promise.all(Array.from({ length: Math.min(CONCURRENCY, chunks.length) }, worker));
-      return results.join(' ').replace(/\s+/g,' ').trim();
-    }
-
-    async function requestTranslate(article){
-      if(!article) throw new Error('article required');
-      if(article.translation_ru !== undefined) return;
-      // article.summary is already vetted upstream (sanitizeSummary at RSS ingestion, or
-      // looksLikeNavJunk for extracted article text) — re-running the short-blurb
-      // isLikelyCode() heuristic here used to reject any normal paragraph over 300 chars
-      // and silently fall back to translating just the title.
-      const text = article.summary || article.title || '';
-      if(!text || text.trim().length < 10){ article.translation_ru = ''; return; }
-      const apiKey = (window.OPENAI_API_KEY || localStorage.getItem('OPENAI_API_KEY') || '').trim();
-      if(!apiKey){
-        if(!publicTranslateEnabled()){ setStatus('Введите OpenAI API-ключ или включите публичный переводчик в Настройках'); article.translation_ru = ''; return; }
-        try{
-          setStatus('Запрос к публичному переводчику...');
-          const translated = await publicTranslateLong(text);
-          article.translation_ru = translated.slice(0,8000).trim();
-          setStatus('Перевод готов (публичный переводчик)');
-        }catch(e){
-          console.warn('publicTranslate failed', e);
-          setStatus('Публичный переводчик недоступен');
-          article.translation_ru = '';
-        }
-        return;
-      }
-      const prompt = buildTranslationPrompt(text);
-      const body = JSON.stringify({ model: 'gpt-5-mini', temperature: 0.2, input: prompt });
-      try{
-        const res = await fetchWithTimeout('https://api.openai.com/v1/responses', { method: 'POST', headers: { 'Content-Type':'application/json', 'Authorization':'Bearer ' + apiKey }, body }, 20000);
-        if(!res.ok) throw new Error('OpenAI error ' + res.status);
-        const j = await res.json();
-        let outText = '';
-        if(Array.isArray(j.output) && j.output.length){ const o = j.output.find(x=>x.content_type==='output_text') || j.output[0]; outText = (o && (o.content || o.text)) || (typeof o === 'string' ? o : ''); }
-        else if(j.result && j.result.length) outText = j.result[0];
-        else if(typeof j.output === 'string') outText = j.output;
-        else outText = JSON.stringify(j);
-        let parsed = null;
-        try{ const start = outText.indexOf('{'); const end = outText.lastIndexOf('}'); if(start >= 0 && end > start) parsed = JSON.parse(outText.slice(start, end+1)); else parsed = JSON.parse(outText); }
-        catch(e){ console.warn('Failed to parse translation JSON', e); }
-        if(parsed && typeof parsed.translation_ru === 'string'){ parsed.translation_ru = parsed.translation_ru.trim().replace(/\s+/g,' '); article.translation_ru = parsed.translation_ru.slice(0,8000).trim(); }
-        else { article.translation_ru = ''; }
-      }catch(err){ console.error('requestTranslate error', err); article.translation_ru = ''; setStatus('Ошибка при получении перевода'); return; }
-    }
-
-    // Settings modal bindings
-    (function bindSettings(){
-      const settingsEl = document.getElementById('modalSettings');
-      function escCloseSettings(e){ if(e.key === 'Escape') closeSettings(); }
-      function closeSettings(){ if(settingsEl) settingsEl.style.display = 'none'; document.removeEventListener('keydown', escCloseSettings); }
-
-      const btnSettings = document.getElementById('btnSettings');
-      if(btnSettings) btnSettings.addEventListener('click', ()=>{
-        if(settingsEl) settingsEl.style.display = 'flex';
-        document.addEventListener('keydown', escCloseSettings);
-        const inEl = document.getElementById('inputApiKey'); if(inEl) inEl.value = localStorage.getItem('OPENAI_API_KEY') || '';
-        // restore public-translate checkbox (on by default)
-        const pubTranslate = document.getElementById('usePublicTranslate'); if(pubTranslate) pubTranslate.checked = publicTranslateEnabled();
+      btn.addEventListener('click', () => {
+        const open = desc.hidden;
+        desc.hidden = !open;
+        btn.textContent = open ? 'Свернуть' : 'Раскрыть';
+        btn.setAttribute('aria-expanded', String(open));
+        if(!open) return;
+        showText(desc, it.summary || 'Загружаем текст…');
+        fullText(it).then(text => showText(desc, text), () => { if(!it.summary) desc.textContent = 'Текст недоступен. Его можно прочитать на сайте источника.'; });
       });
-      // Click on the dimmed backdrop (not the dialog itself) closes it, same as the article modal.
-      if(settingsEl) settingsEl.addEventListener('click', (e)=>{ if(e.target === settingsEl) closeSettings(); });
-
-      const pubTranslateCb = document.getElementById('usePublicTranslate');
-      if(pubTranslateCb) pubTranslateCb.addEventListener('change', ()=>{ localStorage.setItem(LS_USE_PUBLIC_TRANSLATE, pubTranslateCb.checked ? '1' : '0'); });
-
-      const settingsClose = document.getElementById('settingsClose'); if(settingsClose) settingsClose.addEventListener('click', closeSettings);
-      const saveApiKey = document.getElementById('saveApiKey'); if(saveApiKey) saveApiKey.addEventListener('click', ()=>{ const v = document.getElementById('inputApiKey').value.trim(); if(v) localStorage.setItem('OPENAI_API_KEY', v); else localStorage.removeItem('OPENAI_API_KEY'); setStatus('API-ключ сохранён'); closeSettings(); });
-      const clearApiKey = document.getElementById('clearApiKey'); if(clearApiKey) clearApiKey.addEventListener('click', ()=>{ localStorage.removeItem('OPENAI_API_KEY'); const inEl = document.getElementById('inputApiKey'); if(inEl) inEl.value = ''; setStatus('API-ключ очищен'); });
-      const clearCacheBtn = document.getElementById('clearCache'); if(clearCacheBtn) clearCacheBtn.addEventListener('click', ()=>{ localStorage.removeItem(LS_LAST); news = []; displayedCount = 0; renderNews(); setStatus('Кэш очищен'); });
-      const closeSide = document.getElementById('btnCloseSide'); if(closeSide) closeSide.addEventListener('click', ()=> setPanelHidden(true));
-    })();
-
-    // Modal — the single place for everything about an article: full text, stats,
-    // translation and the links to the original / discussion. The list card is just a teaser.
-    function openDetail(it){
-      const root = $('#modalRoot'); root.style.display = 'flex'; root.innerHTML = '';
-      const back = document.createElement('div'); back.className='modal-backdrop';
-      const modal = document.createElement('div'); modal.className='modal';
-      modal.innerHTML = `<div class="modal-topbar"><button class="close" aria-label="Закрыть">✕</button></div><div class="modal-content"><h3>${escapeHtml(it.title)}</h3><div style="color:var(--muted);font-size:13px;margin-top:8px">${escapeHtml(it.source||'')}</div><div id="modalBody" style="color:var(--text);font-size:14px;margin-top:10px;line-height:1.5;white-space:pre-line"></div><div class="stats" id="modalStats" style="margin-top:10px"></div><div id="modalTranslationWrapper" style="margin-top:10px;display:none"><div style="font-size:13px;color:var(--muted);margin-bottom:6px">Перевод:</div><div id="modalTranslation" class="translationPreview" style="color:var(--text)"></div></div><div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button id="modalTranslateBtn" class="btn">Перевести</button><a id="openLink" class="btn ghost" target="_blank">Открыть источник</a><a id="commentsLink" class="btn ghost" target="_blank" style="display:none">Обсуждение</a></div></div>`;
-      back.appendChild(modal); root.appendChild(back);
-      back.addEventListener('click',(e)=>{ if(e.target===back) closeDetail(); });
-      modal.querySelector('.close').addEventListener('click',closeDetail);
-      document.addEventListener('keydown', escCloseHandler);
-      const openLink = modal.querySelector('#openLink'); openLink.href = it.link;
-      renderStats(modal.querySelector('#modalStats'), it);
-      if(it.commentsUrl){ const commentsLink = modal.querySelector('#commentsLink'); commentsLink.href = it.commentsUrl; commentsLink.style.display = 'inline-block'; }
-
-      // Show whatever text we already have immediately, then try to fetch the full article
-      // text in the background and upgrade in place — best-effort, never blocks the modal.
-      const bodyEl = modal.querySelector('#modalBody');
-      if(it.summary) renderExpandableText(bodyEl, it.summary);
-      else bodyEl.textContent = it.link && it.link.startsWith('http') ? 'Загружаем текст статьи…' : '';
-      const articlePromise = ensureArticleFetch(it);
-      if(articlePromise){
-        articlePromise.then(summary=>{
-          if(modal.isConnected) renderExpandableText(bodyEl, summary);
-        }).catch(err=>{
-          console.warn('fetchArticleExcerpt failed', err);
-          if(modal.isConnected && !it.summary) bodyEl.textContent = 'Полный текст недоступен — откройте источник по ссылке ниже.';
-        });
-      }
-
-      // Translation
-      const transBtn = modal.querySelector('#modalTranslateBtn');
-      const translationEl = modal.querySelector('#modalTranslation');
-      const wrapper = modal.querySelector('#modalTranslationWrapper');
-      if(typeof it.translation_ru === 'string' && it.translation_ru.length){ renderExpandableText(translationEl, it.translation_ru); wrapper.style.display = 'block'; }
-      if(it.translation_ru === '') transBtn.disabled = true;
-      transBtn.addEventListener('click', async ()=>{
-        if(it.translation_ru !== undefined){
-          if(it.translation_ru){ renderExpandableText(translationEl, it.translation_ru); wrapper.style.display = 'block'; setStatus('Перевод загружен из кеша'); }
-          else { wrapper.style.display = 'none'; transBtn.disabled = true; setStatus('Перевод отсутствует'); }
-          return;
-        }
-        if(it._translatePending) return; it._translatePending = true; transBtn.disabled = true; const prevT = transBtn.textContent; transBtn.textContent = '...'; setStatus('Запрос перевода...');
-        try{
-          await requestTranslate(it);
-          if(it.translation_ru){ renderExpandableText(translationEl, it.translation_ru); wrapper.style.display = 'block'; setStatus('Перевод готов'); }
-          else { wrapper.style.display = 'none'; setStatus('Перевод не доступен'); }
-        }catch(e){ console.warn('requestTranslate failed', e); setStatus('Ошибка запроса перевода'); }
-        it._translatePending = false; transBtn.textContent = prevT; transBtn.disabled = (it.translation_ru === '');
-      });
+      return card;
     }
-    function escCloseHandler(e){ if(e.key === 'Escape') closeDetail(); }
-    function closeDetail(){ const root = $('#modalRoot'); root.style.display='none'; root.innerHTML=''; document.removeEventListener('keydown', escCloseHandler); }
 
-    // Paywalled/JS-heavy sites (e.g. FT) often serve Reader a nav-only stub instead of the
-    // article — lots of "* Section name" bullet lines and repeated "Sections"/"Most Read"
-    // headings. Reject that instead of showing site-menu garbage as if it were the article.
-    function looksLikeNavJunk(text){
-      const lines = text.split('\n').map(l=>l.trim()).filter(Boolean);
-      if(!lines.length) return true;
-      const bulletLines = lines.filter(l=>/^\*\s/.test(l)).length;
-      if(bulletLines / lines.length > 0.3) return true;
-      if((text.match(/^Most Read$/gm) || []).length >= 2) return true;
-      if((text.match(/^Sections$/gm) || []).length >= 2) return true;
-      // Bot-block / WAF interstitial pages (Cloudflare, etc.) served instead of the article —
-      // e.g. Techmeme returning "Why have I been blocked?" to the Reader proxy.
+    /* ---------- Article text ---------- */
+    // Paywalled or bot-protected sites answer with a menu or a "are you human" page.
+    function looksLikeJunk(text){
+      const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+      if(!lines.length || lines.filter(l => /^[•*]\s/.test(l)).length / lines.length > 0.3) return true;
       const lower = text.toLowerCase();
-      const blockMarkers = [
-        'why have i been blocked',
-        'this website is using a security service',
-        'cloudflare ray id',
-        'checking your browser before accessing',
-        'please enable javascript and cookies',
-        'verify you are a human'
-      ];
-      if(blockMarkers.some(m => lower.includes(m))) return true;
-      return false;
+      return ['why have i been blocked','this website is using a security service','cloudflare ray id','checking your browser before accessing','please enable javascript and cookies','please enable js and disable any ad blocker','verify you are a human','verify you are human'].some(m => lower.includes(m));
     }
-
-    // Best-effort full-text extraction: RSS feeds usually give only a short blurb (or, for
-    // Hacker News, nothing at all). To show as much real text as we can, run the article's
-    // own URL through Jina AI's public Reader proxy (r.jina.ai), which fetches the page and
-    // returns its already-extracted, readable text — no HTML parsing needed on our side.
-    async function fetchArticleExcerpt(url){
-      const res = await fetchWithTimeout('https://r.jina.ai/' + url, {}, 10000);
-      if(!res.ok) throw new Error('article fetch failed ' + res.status);
-      const raw = await res.text();
-      // Reader prefixes the content with "Title: / URL Source: / Markdown Content:" — keep only the body.
-      const marker = 'Markdown Content:';
-      let text = raw.includes(marker) ? raw.slice(raw.indexOf(marker) + marker.length) : raw;
-      text = text
-        .replace(/!\[[^\]]*\]\([^)]*\)/g, '')      // strip markdown images
-        .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')   // unwrap markdown links to plain text
+    function markdownToText(md){
+      return md
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, '')               // images
+        .replace(/\[([^\]]*)\]\((?:[^()]|\([^()]*\))*\)/g, '$1') // links → their text
+        .replace(/^\s*(?:[-=_*]\s*){3,}$/gm, '')            // rules and heading underlines
+        .replace(/^#{1,6}\s+/gm, '')
+        .replace(/(\*\*|__)(.+?)\1/g, '$2')
+        .replace(/(^|[\s(“"])[_*]([^_*\n]+)[_*](?=[\s).,;:!?”"]|$)/gm, '$1$2')
+        .replace(/^\s*[*+-](?:\s+|$)/gm, '• ')
+        .replace(/^•\s*$/gm, '')
+        .replace(/\\([_*[\]()#`>~-])/g, '$1')
+        .replace(/[ \t]+$/gm, '')
         .replace(/\n{3,}/g, '\n\n')
         .trim();
-      if(!text) throw new Error('no readable text extracted');
-      if(looksLikeNavJunk(text)) throw new Error('extracted content looks like site navigation, not an article');
-      // A generous ceiling against pathologically long pages — the UI reveals this
-      // progressively (see renderExpandableText), so most real articles fit well within it
-      // without ever hitting the cap.
-      if(text.length > 8000) text = text.slice(0,8000).trim() + '…';
+    }
+    async function fetchArticle(url){
+      const raw = await fetchWithTimeout('https://r.jina.ai/' + url, { headers:{'X-Remove-Selector':'header, footer, nav, aside, form, figure'} }, 20000);
+      const marker = 'Markdown Content:', at = raw.indexOf(marker);
+      let text = markdownToText(at >= 0 ? raw.slice(at + marker.length) : raw);
+      if(looksLikeJunk(text)) throw new Error('no article text');
+      if(text.length > 8000) text = text.slice(0,8000).replace(/\s+\S*$/,'') + '…';
       return text;
     }
-
-    // Shows `text` truncated to `limit` chars with a "Читать дальше" button that reveals the
-    // rest in place — no extra network request, since we already have the full text from one
-    // fetch. Falls back to plain full text when it's already short enough to not need this.
-    function renderExpandableText(el, text, limit){
-      limit = limit || 1800;
-      el.textContent = '';
-      if(!text || text.length <= limit){ el.textContent = text || ''; return; }
-      const shortPart = document.createElement('span');
-      shortPart.textContent = text.slice(0, limit).trim() + '… ';
-      const moreBtn = document.createElement('button');
-      moreBtn.type = 'button';
-      moreBtn.className = 'btn ghost';
-      moreBtn.style.cssText = 'font-size:12px;padding:3px 10px;margin-top:6px';
-      moreBtn.textContent = 'Читать дальше';
-      moreBtn.addEventListener('click', (ev)=>{ ev.stopPropagation(); el.textContent = text; });
-      el.appendChild(shortPart);
-      el.appendChild(document.createElement('br'));
-      el.appendChild(moreBtn);
-    }
-
-    // Kicks off (once per item) the background fetch of the full article text and returns its
-    // shared promise — used by both the card's "Раскрыть" button and the detail modal, so
-    // whichever triggers it first, the other reuses the same in-flight/resolved fetch instead
-    // of hitting the Reader proxy twice for the same article.
-    function ensureArticleFetch(it){
-      if(!it.link || !it.link.startsWith('http')) return null;
-      if(!it._articleFetchPromise){
-        it._articleFetchPromise = fetchArticleExcerpt(it.link).then(text=>{
-          if(text.length > (it.summary || '').length){ it.summary = text; }
-          return it.summary;
-        });
+    // One shared request per article for the list and the dialog. Failures aren't remembered, so
+    // reopening tries again. Kept in a WeakMap: it must not end up in the saved copy.
+    const articleRequests = new WeakMap();
+    function fullText(it){
+      if(!it.link || hostOf(it.link) === 'news.google.com') return Promise.reject(new Error('no article page'));
+      if(!articleRequests.has(it)){
+        const p = fetchArticle(it.link).then(text => { if(text.length > it.summary.length) it.summary = text; return it.summary; });
+        p.catch(e => { console.warn('article', e); articleRequests.delete(it); });
+        articleRequests.set(it, p);
       }
-      return it._articleFetchPromise;
+      return articleRequests.get(it);
+    }
+    // Long text is cut at a word with «Читать дальше»; once opened it stays open.
+    function showText(el, text){
+      const LIMIT = 1800;
+      if(text.length <= LIMIT * 1.2 || el.dataset.full){ el.textContent = text; return; }
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn small'; btn.textContent = 'Читать дальше';
+      btn.style.marginTop = '10px';
+      btn.addEventListener('click', () => { el.dataset.full = '1'; el.textContent = text; });
+      el.replaceChildren(text.slice(0,LIMIT).replace(/\s+\S*$/,'') + '…', document.createElement('br'), btn);
     }
 
-    // Simple escaping
-    function escapeHtml(s){ if(!s) return ''; return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+    /* ---------- Translation ---------- */
+    const publicTranslateEnabled = () => store.get(LS_PUBLIC) !== '0';
+    class UserError extends Error {} // message is meant for the reader
 
-    // ADDED: helpers to detect and sanitize code-like or injected content in summaries
-    function isLikelyCode(text){
-      if(!text) return false;
-      const t = text.toString();
-      // Markers specific enough that ordinary news prose won't contain them by coincidence —
-      // catches our own leaked prompt/code strings or obvious script injection. Deliberately
-      // NOT flagging generic words like "function"/"=>" or "any single line over 300 chars":
-      // real RSS descriptions are routinely one long unbroken paragraph, and tech articles
-      // routinely say "function" — those false-positives were silently blanking legitimate
-      // titles/summaries (including at boot, when restoring the cached list).
-      const markers = ['ADDED:', 'MODIFIED', 'module.exports', '<script', 'buildSummaryPrompt', 'requestTranslate', 'requestSummary', 'window.OPENAI_API_KEY'];
-      for(const m of markers) if(t.indexOf(m) !== -1) return true;
-      // A dense cluster of braces/angle-brackets is still a solid signal of raw code/markup
-      // leaking into a short RSS blurb.
-      const braceCount = (t.match(/[{}<>]/g) || []).length;
-      if(braceCount > 10) return true;
-      return false;
-    }
-
-    function sanitizeSummary(text){
-      if(!text) return '';
-      const s = text.replace(/<[^>]+>/g,'').trim();
-      if(isLikelyCode(s)) return '';
-      return s.replace(/\s+/g,' ').trim();
-    }
-
-    // Bind UI
-  const btnLoadEl = document.getElementById('btnLoad'); if(btnLoadEl) btnLoadEl.addEventListener('click', ()=>{ const v = document.getElementById('inputFeed').value.trim(); if(v) { fetchUrl = v; loadNews(fetchUrl); } else loadNews(); });
-  function setPanelHidden(hidden){ const sp = document.getElementById('controlPanel'); if(!sp) return; sp.classList.toggle('hidden', hidden); sp.setAttribute('aria-hidden', String(hidden)); }
-  const togglePanelBtn = document.getElementById('btnTogglePanel'); if(togglePanelBtn) togglePanelBtn.addEventListener('click', ()=>{ const sp = document.getElementById('controlPanel'); if(!sp) return; setPanelHidden(!sp.classList.contains('hidden')); });
-  // Load more button
-  const loadMoreBtn = document.getElementById('btnLoadMore'); if(loadMoreBtn){ loadMoreBtn.addEventListener('click', ()=>{ if(!news || !news.length) return; displayedCount = Math.min(news.length, displayedCount + PAGE_SIZE); renderNews(); }); }
-
-    // Keep --header-h in sync with the real header height so .app/.side-panel/main
-    // never guess a fixed pixel value that drifts when the header content wraps.
-    function syncHeaderHeight(){
-      const header = document.querySelector('header');
-      if(!header) return;
-      document.documentElement.style.setProperty('--header-h', header.offsetHeight + 'px');
-    }
-
-    // Inside real Telegram, the client draws its own bar (close/expand/menu) plus the device's
-    // own status bar/notch OVER the top of our WebView — neither is part of our DOM, so nothing
-    // we render can appear there. Telegram reports how much space that eats via safeAreaInset
-    // (device notch/status bar) and contentSafeAreaInset (Telegram's own bar on top of that);
-    // we push our fixed header down by their sum so our title/controls never render underneath.
-    function syncTelegramSafeArea(){
-      const wa = window.Telegram && window.Telegram.WebApp;
-      if(!wa) return;
-      const a = wa.safeAreaInset || {}; const b = wa.contentSafeAreaInset || {};
-      const top = (a.top || 0) + (b.top || 0);
-      document.documentElement.style.setProperty('--tg-safe-top', top + 'px');
-      syncHeaderHeight();
-    }
-
-    // Show the Telegram user's name once, instead of leaving the "Загрузка…" placeholder forever
-    function renderUserInfo(){
-      const el = document.getElementById('userInfo'); if(!el) return;
-      const user = window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user;
-      if(user && (user.first_name || user.username)){
-        el.textContent = [user.first_name, user.last_name].filter(Boolean).join(' ') || ('@' + user.username);
-      } else {
-        el.style.display = 'none';
+    // MyMemory rejects requests over 500 characters, so split at sentence ends and remember
+    // where paragraphs ended to put them back.
+    function splitIntoChunks(text, max){
+      const chunks = []; let cur = '';
+      const push = br => { const t = cur.trim(); if(t) chunks.push({ text:t, br }); else if(br && chunks.length) chunks[chunks.length-1].br = true; cur = ''; };
+      for(let s of text.match(/[^.!?\n]+[.!?]*\s*|[.!?\n]+\s*/g) || [text]){
+        if((cur + s).length > max) push(false);
+        while(s.length > max){ const at = s.lastIndexOf(' ', max); cur = s.slice(0, at > 0 ? at : max); s = s.slice(cur.length); push(false); }
+        cur += s;
+        if(s.includes('\n') && cur.length > max / 3) push(true);
       }
-      syncHeaderHeight();
+      push(false);
+      return chunks;
+    }
+    async function mymemory(text){
+      const j = JSON.parse(await fetchWithTimeout('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(text) + '&langpair=en|ru', {}, 12000));
+      const out = j.responseData && j.responseData.translatedText;
+      // Over the daily quota it answers with a warning in place of the translation
+      if(Number(j.responseStatus) !== 200 || !out || /^MYMEMORY WARNING/i.test(out)) throw new Error('mymemory: ' + (j.responseDetails || out || 'empty'));
+      return toText(out);
+    }
+    async function translatePublic(text){
+      const chunks = splitIntoChunks(text, 450), out = [];
+      let next = 0, failed = false;
+      const worker = async () => {
+        while(next < chunks.length && !failed){
+          const i = next++;
+          try{ out[i] = await mymemory(chunks[i].text); }catch(e){ console.warn(e); failed = true; }
+        }
+      };
+      await Promise.all([worker(), worker(), worker()]);
+      const done = out.findIndex((_, i) => out[i] === undefined);
+      const ready = failed ? out.slice(0, done < 0 ? out.length : done) : out;
+      if(!ready.length) throw new UserError('Бесплатный перевод сейчас недоступен: возможно, исчерпан дневной лимит. Попробуйте позже или добавьте ключ OpenAI в настройках.');
+      return { text: ready.map((t,i) => t + (chunks[i].br ? '\n\n' : ' ')).join('').trim(), partial: failed };
+    }
+    async function translateOpenAI(text, key){
+      const body = JSON.stringify({ model:'gpt-5-mini', instructions:'Переведи текст пользователя на русский язык. Сохрани деление на абзацы. Ничего не добавляй и не комментируй, верни только перевод.', input:text });
+      let raw;
+      try{ raw = await fetchWithTimeout('https://api.openai.com/v1/responses', { method:'POST', headers:{'Content-Type':'application/json', 'Authorization':'Bearer ' + key}, body }, 90000); }
+      catch(e){
+        console.warn(e);
+        throw new UserError(/ 401$/.test(e.message) ? 'OpenAI не принял ключ. Проверьте его в настройках.' : 'OpenAI не ответил. Попробуйте ещё раз.');
+      }
+      const out = (JSON.parse(raw).output || []).flatMap(o => o.content || []).filter(c => c.type === 'output_text').map(c => c.text).join('').trim();
+      if(!out) throw new UserError('OpenAI вернул пустой перевод. Попробуйте ещё раз.');
+      return { text:out, partial:false };
+    }
+    function translate(text){
+      const key = (store.get(LS_KEY) || '').trim();
+      if(key) return translateOpenAI(text, key);
+      if(!publicTranslateEnabled()) return Promise.reject(new UserError('Добавьте ключ OpenAI или включите бесплатный перевод в настройках.'));
+      return translatePublic(text);
     }
 
-    // Boot
-    window.addEventListener('resize', syncHeaderHeight);
-    window.addEventListener('load', ()=>{
-      const wa = window.Telegram && window.Telegram.WebApp;
-      if(wa){
+    /* ---------- Dialogs ---------- */
+    let layer = null; // { el, opener }
+    function openLayer(el){
+      closeLayer();
+      layer = { el, opener: document.activeElement };
+      el.hidden = false;
+      document.body.classList.add('locked');
+      $('app').inert = true;
+      el.querySelector('.sheet-body').scrollTop = 0;
+      el.querySelector('.sheet').focus({ preventScroll:true });
+      syncBackButton();
+    }
+    function closeLayer(){
+      if(!layer) return;
+      const { el, opener } = layer; layer = null;
+      el.hidden = true;
+      document.body.classList.remove('locked');
+      $('app').inert = false;
+      if(opener && opener.isConnected) opener.focus({ preventScroll:true });
+      syncBackButton();
+    }
+    document.querySelectorAll('.backdrop').forEach(b => b.addEventListener('click', e => { if(e.target === b || e.target.closest('[data-close]')) closeLayer(); }));
+    document.addEventListener('keydown', e => { if(e.key === 'Escape') closeLayer(); });
+
+    let detail = null; // article in the dialog
+    let showingTranslation = false;
+    const translations = new WeakMap(); // article → { text, partial }
+
+    function hint(text){ $('detailHint').textContent = text || ''; $('detailHint').hidden = !text; }
+    function renderDetailBody(){
+      const tr = showingTranslation && translations.get(detail);
+      showText($('detailBody'), tr ? tr.text : detail.summary);
+      $('btnTranslate').textContent = tr ? 'Оригинал' : 'Перевести';
+    }
+    function openDetail(it){
+      detail = it; showingTranslation = false;
+      delete $('detailBody').dataset.full;
+      $('detailTitle').textContent = it.title;
+      $('detailMeta').textContent = metaLine(it);
+      renderStats($('detailStats'), it);
+      $('openLink').hidden = !it.link; $('openLink').href = it.link || '#';
+      $('commentsLink').hidden = !it.commentsUrl; $('commentsLink').href = it.commentsUrl || '#';
+      $('btnTranslate').disabled = false;
+      $('btnTranslate').hidden = isRussian(it.title + it.summary);
+      renderDetailBody();
+      hint('Загружаем полный текст…');
+      openLayer($('detail'));
+      fullText(it).then(
+        () => { if(detail === it){ hint(''); if(!showingTranslation) renderDetailBody(); } },
+        () => { if(detail === it) hint(it.summary ? 'Это анонс. Полный текст доступен на сайте источника.' : 'Текст доступен только на сайте источника.'); }
+      );
+    }
+    $('btnTranslate').addEventListener('click', async () => {
+      const it = detail, btn = $('btnTranslate');
+      if(showingTranslation){ showingTranslation = false; renderDetailBody(); hint(''); return; }
+      let error = '';
+      if(!translations.has(it)){
+        btn.disabled = true; btn.textContent = 'Переводим…';
         try{
-          wa.ready();
-          wa.expand(); // use the full viewport instead of Telegram's collapsed half-screen sheet
-          if(wa.setHeaderColor) wa.setHeaderColor('#071022'); // blend Telegram's own bar with our theme
-          wa.onEvent && wa.onEvent('safeAreaChanged', syncTelegramSafeArea);
-          wa.onEvent && wa.onEvent('contentSafeAreaChanged', syncTelegramSafeArea);
-        }catch(e){ console.warn('Telegram.WebApp init failed', e); }
+          await fullText(it).catch(() => {}); // translate the whole article, not the blurb
+          translations.set(it, await translate(it.summary || it.title));
+        }catch(e){
+          console.warn('translate', e);
+          error = e instanceof UserError ? e.message : 'Не удалось перевести. Попробуйте ещё раз.';
+        }
+        if(detail !== it) return; // another article is open now
+        btn.disabled = false;
       }
-      syncTelegramSafeArea();
-      syncHeaderHeight();
-      renderUserInfo();
-      // populate source selector and restore selection
-      try{ loadSources(); }catch(e){ console.warn('loadSources failed', e); }
-      // restore cached data
-      try{ const cached = JSON.parse(localStorage.getItem(LS_LAST)||'null'); if(cached && cached.length){
-          // sanitize cached items to avoid showing previously cached injected code
-          news = cached.map(it=>({ ...it, title: sanitizeSummary(it.title), summary: sanitizeSummary(it.summary) } ))
-                       .filter(it=> (it.title && it.title.length) || (it.summary && it.summary.length));
-        } }catch(e){}
-      // if a saved source exists, load it; otherwise show default fetchUrl
-      const savedSrc = localStorage.getItem(LS_SRC);
-      if(savedSrc){ document.getElementById('inputFeed').value = (SOURCES.find(s=>s.id===savedSrc)||{}).url || fetchUrl; renderNews(); loadNewsById(savedSrc); }
-      else { document.getElementById('inputFeed').value = fetchUrl; renderNews(); loadNews(); }
+      showingTranslation = !error;
+      renderDetailBody();
+      hint(error || (translations.get(it).partial ? 'Переведена только часть текста: бесплатный переводчик перестал отвечать.' : ''));
     });
 
-    // Global error handlers for debugging
-    window.addEventListener('error', (e)=>{ console.error('Global error', e.error||e); });
-    window.addEventListener('unhandledrejection', (e)=>{ console.error('Unhandled rejection', e.reason); });
+    /* ---------- Settings ---------- */
+    function feedError(text){ $('feedError').textContent = text; $('feedError').hidden = !text; $('inputFeed').setAttribute('aria-invalid', String(!!text)); }
+    $('btnSettings').addEventListener('click', () => {
+      $('inputFeed').value = store.get(LS_CUSTOM) || '';
+      $('inputApiKey').value = store.get(LS_KEY) || '';
+      $('usePublicTranslate').checked = publicTranslateEnabled();
+      feedError('');
+      openLayer($('settings'));
+    });
+    $('feedForm').addEventListener('submit', e => {
+      e.preventDefault();
+      let v = $('inputFeed').value.trim().replace(/^rss:/i,'');
+      if(v && !/^[a-z][a-z\d+.-]*:/i.test(v)) v = 'https://' + v;
+      const url = httpUrl(v);
+      if(!url || !hostOf(url).includes('.')){ feedError('Введите адрес вида https://example.com/feed.xml'); $('inputFeed').focus(); return; }
+      store.set(LS_CUSTOM, url);
+      closeLayer();
+      selectSource('custom');
+    });
+    $('keyForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const v = $('inputApiKey').value.trim();
+      if(!v){ toast('Введите ключ'); $('inputApiKey').focus(); return; }
+      store.set(LS_KEY, v); toast('Ключ сохранён');
+    });
+    $('clearApiKey').addEventListener('click', () => { store.del(LS_KEY); $('inputApiKey').value = ''; toast('Ключ удалён'); });
+    $('usePublicTranslate').addEventListener('change', e => store.set(LS_PUBLIC, e.target.checked ? '1' : '0'));
+    $('clearCache').addEventListener('click', () => { store.del(LS_CACHE); toast('Сохранённые новости удалены'); });
 
+    let toastTimer;
+    function toast(text){
+      $('toast').textContent = text; $('toast').hidden = false;
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 2500);
+    }
+
+    /* ---------- Telegram ---------- */
+    // Telegram draws its bar and the device's status bar over the top of our page and reports
+    // how much room they take; the header and dialogs are pushed down by that sum.
+    function syncSafeArea(){
+      const a = tg().safeAreaInset || {}, b = tg().contentSafeAreaInset || {};
+      document.documentElement.style.setProperty('--tg-safe-top', ((a.top||0) + (b.top||0)) + 'px');
+      document.documentElement.style.setProperty('--tg-safe-bottom', ((a.bottom||0) + (b.bottom||0)) + 'px');
+    }
+    function syncBackButton(){
+      if(!inTelegram() || !tg().isVersionAtLeast('6.1')) return;
+      if(layer) tg().BackButton.show(); else tg().BackButton.hide();
+    }
+    function initTelegram(){
+      if(!inTelegram()) return;
+      const wa = tg();
+      try{
+        wa.ready(); wa.expand();
+        syncSafeArea();
+        wa.onEvent('safeAreaChanged', syncSafeArea);
+        wa.onEvent('contentSafeAreaChanged', syncSafeArea);
+        if(wa.isVersionAtLeast('6.1')){ wa.setHeaderColor('#071022'); wa.setBackgroundColor('#071022'); wa.BackButton.onClick(closeLayer); syncBackButton(); }
+        if(wa.isVersionAtLeast('7.7')) wa.disableVerticalSwipes(); // scrolling an article must not close the app
+        const user = wa.initDataUnsafe && wa.initDataUnsafe.user;
+        const name = user && (user.first_name || user.username);
+        if(name) $('appTitle').textContent = 'Моя лента · ' + name;
+      }catch(e){ console.warn('Telegram init', e); }
+    }
+    // target=_blank is unreliable inside Telegram's WebView
+    document.querySelector('.sheet-foot').addEventListener('click', e => {
+      const a = e.target.closest('a');
+      if(a && inTelegram()){ e.preventDefault(); tg().openLink(a.href); }
+    });
+
+    /* ---------- Boot ---------- */
+    if(tg()) initTelegram(); else $('tgSdk').addEventListener('load', initTelegram);
+    $('sourceSelect').addEventListener('change', e => selectSource(e.target.value));
+    $('btnRefresh').addEventListener('click', () => load());
+    $('noticeRetry').addEventListener('click', () => load());
+    $('btnLoadMore').addEventListener('click', () => { const [first] = renderMore(); if(first) first.querySelector('.ttl').focus({ preventScroll:true }); });
+    store.del('tg_minapp_last_v1'); // pre-v2 cache: one list shared by all sources
+    selectSource(store.get(LS_SRC));
   </script>
 </body>
 </html>

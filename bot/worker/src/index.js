@@ -5,6 +5,7 @@
 //   GET  /api/admin/users, /api/admin/messages?user=ID   admin panel data
 //   POST /api/invoice, /api/trial                       buy the Trader plan for Stars, or start the free trial
 //   GET  /api/admin/money, POST /api/admin/{plan,grant,revoke,cancel,refund}   money and access, owner only
+//   POST /api/admin/broadcast (multipart), /api/admin/broadcast/send; GET /api/admin/broadcasts   messages to everyone
 // The Mini App proves who it is with Telegram's signed initData ("Authorization: tma <initData>").
 
 const enc = new TextEncoder();
@@ -270,6 +271,104 @@ async function notifyOwner(env, html, extra = {}) {
   });
 }
 
+/* ---------- Broadcasts ---------- */
+const BATCH = 20; // per request: the free plan allows 50 outgoing requests, Telegram ~30 messages a second
+const AUDIENCE = {
+  all: '1 = 1',
+  free: '(a.user_id IS NULL OR a.expires_at <= unixepoch())',
+  paid: 'a.expires_at > unixepoch()',
+};
+const recipientsSql = (audience, extra = '') =>
+  `FROM users u LEFT JOIN access a ON a.user_id = u.id WHERE u.blocked = 0 AND u.id != ? AND ${AUDIENCE[audience]} ${extra}`;
+
+async function tgForm(env, method, form) {
+  const res = await fetch(`${env.TG_API}/bot${env.BOT_TOKEN}/${method}`, { method: 'POST', body: form });
+  const body = await res.json().catch(() => ({}));
+  if (!body.ok) console.warn('telegram', method, body.description);
+  return body;
+}
+const broadcastMarkup = (env, b) => b.button ? { inline_keyboard: [[appButton(env, '📊 Открыть приложение', 'news', 'primary')]] } : undefined;
+function deliver(env, b, chatId) {
+  const markup = broadcastMarkup(env, b);
+  return b.photo_file_id
+    ? tg(env, 'sendPhoto', { chat_id: chatId, photo: b.photo_file_id, ...(b.text ? { caption: b.text } : {}), ...(markup ? { reply_markup: markup } : {}) })
+    : tg(env, 'sendMessage', { chat_id: chatId, text: b.text, ...(markup ? { reply_markup: markup } : {}) });
+}
+async function broadcastStats(env, id) {
+  const r = await env.DB.prepare(
+    `SELECT SUM(status = 'sent') AS sent, SUM(status = 'failed') AS failed, SUM(status = 'blocked') AS blocked FROM deliveries WHERE broadcast_id = ?`
+  ).bind(id).first();
+  return { sent: r.sent || 0, failed: r.failed || 0, blocked: r.blocked || 0 };
+}
+async function remainingFor(env, b) {
+  const r = await env.DB.prepare(`SELECT COUNT(*) AS n ${recipientsSql(b.audience, 'AND u.id NOT IN (SELECT user_id FROM deliveries WHERE broadcast_id = ?)')}`)
+    .bind(Number(env.ADMIN_ID), b.id).first();
+  return r.n;
+}
+
+// The owner's draft: saved, and sent to the owner first as a preview. The photo is uploaded once.
+async function createBroadcast(env, form, h) {
+  const text = String(form.get('text') || '').trim();
+  const audience = AUDIENCE[form.get('audience')] ? form.get('audience') : 'all';
+  const button = form.get('button') === '1' ? 1 : 0;
+  const photo = form.get('photo');
+  const hasPhoto = photo && typeof photo !== 'string' && photo.size > 0;
+  if (!text && !hasPhoto) return json({ error: 'Напишите текст или добавьте картинку' }, 400, h);
+  if (hasPhoto && text.length > 1024) return json({ error: `Подпись к картинке — до 1024 символов, сейчас ${text.length}` }, 400, h);
+  if (!hasPhoto && text.length > 4096) return json({ error: `Сообщение — до 4096 символов, сейчас ${text.length}` }, 400, h);
+  if (hasPhoto && photo.size > 10 * 1024 * 1024) return json({ error: 'Картинка больше 10 МБ' }, 400, h);
+
+  const draft = { text, button, photo_file_id: null };
+  let res;
+  if (hasPhoto) {
+    const f = new FormData();
+    f.append('chat_id', String(env.ADMIN_ID));
+    f.append('photo', photo, photo.name || 'image.jpg');
+    if (text) f.append('caption', text);
+    const markup = broadcastMarkup(env, draft);
+    if (markup) f.append('reply_markup', JSON.stringify(markup));
+    res = await tgForm(env, 'sendPhoto', f);
+    if (res.ok) draft.photo_file_id = res.result.photo.at(-1).file_id;
+  } else {
+    res = await deliver(env, draft, env.ADMIN_ID);
+  }
+  if (!res.ok) return json({ error: 'Telegram не принял сообщение: ' + (res.description || 'ошибка') }, 502, h);
+  const row = await env.DB.prepare('INSERT INTO broadcasts (text, photo_file_id, audience, button, created_at) VALUES (?, ?, ?, ?, ?) RETURNING *')
+    .bind(text, draft.photo_file_id, audience, button, now()).first();
+  return json({ id: row.id, recipients: await remainingFor(env, row) }, 200, h);
+}
+
+// Sends the next portion. The app calls it again until nothing is left; it can resume after a break.
+async function sendBroadcastBatch(env, id, h) {
+  const b = await env.DB.prepare('SELECT * FROM broadcasts WHERE id = ?').bind(id).first();
+  if (!b) return json({ error: 'Рассылка не найдена' }, 404, h);
+  // Claim recipients first, so two tabs sending at once never message someone twice
+  const { results: claimed } = await env.DB.prepare(
+    `INSERT INTO deliveries (broadcast_id, user_id, status) SELECT ?, u.id, 'pending' ${recipientsSql(b.audience, 'AND u.id NOT IN (SELECT user_id FROM deliveries WHERE broadcast_id = ?)')} LIMIT ${BATCH} RETURNING user_id`
+  ).bind(b.id, Number(env.ADMIN_ID), b.id).all();
+  let retryAfter = 0;
+  const done = [];
+  for (const { user_id } of claimed) {
+    if (retryAfter) break;
+    const res = await deliver(env, b, user_id);
+    if (res.ok) done.push([user_id, 'sent']);
+    else if (res.error_code === 429) retryAfter = res.parameters?.retry_after || 5;
+    else if (res.error_code === 403) done.push([user_id, 'blocked']);
+    else done.push([user_id, 'failed']);
+    await new Promise(r => setTimeout(r, 40));
+  }
+  const unsent = claimed.map(c => c.user_id).filter(uid => !done.some(([d]) => d === uid));
+  await env.DB.batch([
+    ...done.map(([uid, st]) => env.DB.prepare('UPDATE deliveries SET status = ? WHERE broadcast_id = ? AND user_id = ?').bind(st, b.id, uid)),
+    ...done.filter(([, st]) => st === 'blocked').map(([uid]) => env.DB.prepare('UPDATE users SET blocked = 1 WHERE id = ?').bind(uid)),
+    ...unsent.map(uid => env.DB.prepare('DELETE FROM deliveries WHERE broadcast_id = ? AND user_id = ?').bind(b.id, uid)), // retry later
+    env.DB.prepare('SELECT 1'),
+  ]);
+  const remaining = await remainingFor(env, b);
+  if (!remaining && !b.finished_at) await env.DB.prepare('UPDATE broadcasts SET finished_at = ? WHERE id = ?').bind(now(), b.id).run();
+  return json({ ...(await broadcastStats(env, b.id)), remaining, retry_after: retryAfter }, 200, h);
+}
+
 const TERMS = '<b>Условия</b>\n'
   + '• «Трейдер» открывает вкладки «Торговля» (сигналы, график, калькулятор) и «Дневник». Новости из 31 источника доступны вместе с ним; без него — лента The New York Times.\n'
   + '• Оплата в Telegram Stars, подписка на 30 дней, продлевается автоматически. Отменить можно в любой момент в настройках Telegram (Мои звёзды); доступ остаётся до конца оплаченного срока.\n'
@@ -312,6 +411,15 @@ async function api(req, env, ctx, url) {
     return json({ started, ...(await accessOf(env, user.id)) }, started ? 200 : 409, h);
   }
   if (!isAdmin(env, user.id)) return json({ error: 'forbidden' }, 403, h);
+  if (url.pathname === '/api/admin/broadcast' && req.method === 'POST') {
+    const form = await req.formData().catch(() => null);
+    return form ? createBroadcast(env, form, h) : json({ error: 'bad form' }, 400, h);
+  }
+  if (url.pathname === '/api/admin/broadcasts') {
+    const { results } = await env.DB.prepare('SELECT * FROM broadcasts ORDER BY id DESC LIMIT 10').all();
+    for (const b of results) Object.assign(b, await broadcastStats(env, b.id), { remaining: await remainingFor(env, b) });
+    return json({ broadcasts: results }, 200, h);
+  }
   if (req.method === 'POST') return adminAction(env, url.pathname, await req.json().catch(() => ({})), h);
 
   if (url.pathname === '/api/admin/users') {
@@ -358,6 +466,7 @@ async function api(req, env, ctx, url) {
 }
 
 async function adminAction(env, path, body, h) {
+  if (path === '/api/admin/broadcast/send') return sendBroadcastBatch(env, Number(body.id), h);
   const userId = Number(body.user);
   const needUser = () => Number.isSafeInteger(userId) && userId > 0;
   if (path === '/api/admin/plan') {

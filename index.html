@@ -89,6 +89,15 @@
     .acc-box{margin:12px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:12px}
     .acc-box .row{align-items:center}
     .acc-box .field{width:90px}
+    #bcText{width:100%;min-height:110px;resize:vertical;font:inherit;line-height:1.4}
+    .bc-photo{display:flex;align-items:center;gap:10px;margin-top:10px}
+    .bc-photo img{width:64px;height:64px;border-radius:8px;object-fit:cover;border:1px solid var(--line)}
+    .bc-opts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:10px;font-size:14px}
+    .bc-opts select{width:auto}
+    .bc-count{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+    #bcStep2{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+    .bc-progress{height:6px;margin:10px 0 4px;border-radius:999px;background:var(--raised);overflow:hidden}
+    .bc-progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
     .big-title{margin:0;font-size:19px;font-weight:650;line-height:32px}
 
     /* Bottom tabs */
@@ -327,6 +336,33 @@
       <div id="aStats" class="stat-tiles"></div>
       <div id="aNotice" class="notice" hidden><span id="aNoticeText"></span><button id="aRetry" class="btn small">Повторить</button></div>
       <div id="aEmpty" class="empty" hidden><strong>Пока никого</strong><p>Здесь появятся люди, которые пишут боту или открывают приложение.</p></div>
+      <h2 class="section">Рассылка</h2>
+      <div class="acc-box" id="bcBox">
+        <form id="bcForm" novalidate>
+          <textarea id="bcText" aria-label="Текст рассылки" class="field" maxlength="4096" placeholder="Текст сообщения для пользователей бота"></textarea>
+          <div class="bc-count" id="bcCount" aria-live="polite"></div>
+          <div class="bc-photo">
+            <input id="bcFile" type="file" accept="image/*" hidden />
+            <button type="button" id="bcPick" class="btn small">🖼 Добавить картинку</button>
+            <img id="bcThumb" alt="Картинка рассылки" hidden />
+            <button type="button" id="bcDrop" class="btn small" hidden>Убрать</button>
+          </div>
+          <div class="bc-opts">
+            <label>Кому <select id="bcAudience" class="field"><option value="all">всем</option><option value="free">без подписки</option><option value="paid">с подпиской</option></select></label>
+            <label class="check"><input type="checkbox" id="bcButton" checked /> Кнопка «Открыть приложение»</label>
+          </div>
+          <p id="bcError" class="error" role="alert" hidden></p>
+          <div class="row"><button class="btn primary" id="bcPreview">Отправить себе на проверку</button></div>
+        </form>
+        <div id="bcStep2" hidden>
+          <p id="bcReady" class="hint" style="margin-top:0"></p>
+          <div class="row"><button id="bcSend" class="btn primary"></button><button id="bcEdit" class="btn">Изменить</button></div>
+          <div class="bc-progress" hidden><i id="bcBar"></i></div>
+          <p id="bcStatus" class="hint" role="status"></p>
+        </div>
+      </div>
+      <div id="bcList"></div>
+
       <h2 class="section">Деньги</h2>
       <div id="mStats" class="stat-tiles"></div>
       <div class="acc-box">
@@ -538,7 +574,7 @@
           <p class="hint">Копии лент для чтения, когда источник не отвечает.</p>
           <button id="clearCache" class="btn">Очистить</button>
         </div>
-        <p class="hint">Версия от 26 декабря 2026 (подписка «Трейдер» за Stars). Если видите старую — закройте приложение и откройте снова.</p>
+        <p class="hint">Версия от 26 декабря 2026 (рассылка с картинкой). Если видите старую — закройте приложение и откройте снова.</p>
       </div>
     </div>
   </div>
@@ -1897,12 +1933,13 @@
     const BOT_SERVER = 'https://cryptotradr-bot.ilyxich-959.workers.dev';
     let isAdmin = false, wantAdmin = false, adminData = null;
     async function serverCall(path, body){
-      const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 12000);
+      const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), body instanceof FormData ? 60000 : 30000);
       try{
+        const isForm = body instanceof FormData;
         const res = await fetch(BOT_SERVER + path, {
           method: body ? 'POST' : 'GET', signal:ctrl.signal,
-          headers:{ Authorization:'tma ' + tg().initData, ...(body ? { 'Content-Type':'application/json' } : {}) },
-          body: body ? JSON.stringify(body) : undefined,
+          headers:{ Authorization:'tma ' + tg().initData, ...(body && !isForm ? { 'Content-Type':'application/json' } : {}) },
+          body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
         });
         const data = await res.json().catch(() => ({}));
         if(!res.ok){ const e = new Error(data.error || 'HTTP ' + res.status); e.status = res.status; e.data = data; throw e; }
@@ -2020,6 +2057,7 @@
         const [users, money] = await Promise.all([serverGet('/api/admin/users'), serverGet('/api/admin/money')]);
         adminData = { ...users, money };
         renderAdmin();
+        loadBroadcasts();
       }catch(e){
         $('aNoticeText').textContent = 'Сервер бота не ответил. Проверьте интернет и повторите.';
         $('aNotice').hidden = false;
@@ -2073,6 +2111,111 @@
       }
       return row;
     }
+    /* ---------- Broadcast: owner → everyone (preview to self, then in portions) ---------- */
+    let bcPhoto = null, bcCurrent = null, bcRunning = false;
+    function bcCounter(){
+      const n = $('bcText').value.length, max = bcPhoto ? 1024 : 4096;
+      $('bcCount').textContent = n ? n + ' из ' + max + (bcPhoto ? ' (подпись к картинке)' : '') : '';
+      $('bcCount').style.color = n > max ? 'var(--danger)' : '';
+    }
+    $('bcText').addEventListener('input', bcCounter);
+    $('bcPick').addEventListener('click', () => $('bcFile').click());
+    // Big photos are shrunk on the phone first: quicker upload, and Telegram's limit is 10 MB
+    function shrinkImage(file){
+      return new Promise((resolve, reject) => {
+        const img = new Image(), url = URL.createObjectURL(file);
+        img.onload = () => {
+          const k = Math.min(1, 2048 / Math.max(img.naturalWidth, img.naturalHeight));
+          const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url);
+          c.toBlob(b => b ? resolve(b) : reject(new Error('canvas')), 'image/jpeg', 0.9);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Не удалось открыть картинку')); };
+        img.src = url;
+      });
+    }
+    $('bcFile').addEventListener('change', async () => {
+      const f = $('bcFile').files[0]; $('bcFile').value = '';
+      if(!f) return;
+      try{
+        bcPhoto = await shrinkImage(f);
+        $('bcThumb').src = URL.createObjectURL(bcPhoto); $('bcThumb').hidden = false; $('bcDrop').hidden = false;
+        $('bcPick').textContent = '🖼 Заменить';
+      }catch(e){ toast(e.message); }
+      bcCounter(); bcReset();
+    });
+    $('bcDrop').addEventListener('click', () => { bcPhoto = null; $('bcThumb').hidden = true; $('bcDrop').hidden = true; $('bcPick').textContent = '🖼 Добавить картинку'; bcCounter(); bcReset(); });
+    ['bcText', 'bcAudience', 'bcButton'].forEach(id => $(id).addEventListener('change', bcReset));
+    $('bcText').addEventListener('input', bcReset);
+    function bcReset(){ if(bcRunning) return; bcCurrent = null; $('bcStep2').hidden = true; $('bcReady').textContent = ''; }
+    $('bcEdit').addEventListener('click', () => { bcReset(); $('bcText').focus(); });
+    $('bcForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      $('bcError').hidden = true;
+      const btn = $('bcPreview'); if(btn.disabled) return;
+      const form = new FormData();
+      form.append('text', $('bcText').value);
+      form.append('audience', $('bcAudience').value);
+      form.append('button', $('bcButton').checked ? '1' : '0');
+      if(bcPhoto) form.append('photo', bcPhoto, 'image.jpg');
+      btn.disabled = true; btn.textContent = 'Отправляю…';
+      try{
+        bcCurrent = await serverCall('/api/admin/broadcast', form);
+        $('bcReady').textContent = 'Проверка пришла вам в чат с ботом. Если всё верно — отправьте. Получателей: ' + bcCurrent.recipients + '.';
+        $('bcSend').textContent = 'Отправить ' + plural(bcCurrent.recipients, 'человеку', 'людям', 'людям');
+        $('bcSend').disabled = !bcCurrent.recipients;
+        $('bcStatus').textContent = ''; document.querySelector('.bc-progress').hidden = true;
+        $('bcStep2').hidden = false;
+      }catch(err){ $('bcError').textContent = err.message; $('bcError').hidden = false; }
+      finally{ btn.disabled = false; btn.textContent = 'Отправить себе на проверку'; }
+    });
+    let bcArmed = null;
+    $('bcSend').addEventListener('click', () => {
+      if(!bcCurrent || bcRunning) return;
+      if(!bcArmed){ $('bcSend').textContent = 'Точно отправить ' + bcCurrent.recipients + '?'; bcArmed = setTimeout(() => { bcArmed = null; $('bcSend').textContent = 'Отправить ' + plural(bcCurrent.recipients, 'человеку', 'людям', 'людям'); }, 4000); return; }
+      clearTimeout(bcArmed); bcArmed = null;
+      runBroadcast(bcCurrent.id, bcCurrent.recipients);
+    });
+    async function runBroadcast(id, total){
+      bcRunning = true;
+      $('bcSend').disabled = true; $('bcEdit').disabled = true; $('bcSend').textContent = 'Отправляю…';
+      document.querySelector('.bc-progress').hidden = false;
+      let r = null, errors = 0;
+      while(true){
+        try{ r = await serverCall('/api/admin/broadcast/send', { id }); errors = 0; }
+        catch(e){ if(++errors >= 3){ $('bcStatus').textContent = 'Связь прервалась. Нажмите «Продолжить» — уже отправленным не придёт второй раз.'; break; } await new Promise(res => setTimeout(res, 2000)); continue; }
+        const done = r.sent + r.failed + r.blocked;
+        total = Math.max(total, done + r.remaining);
+        $('bcBar').style.width = (total ? Math.round(done / total * 100) : 100) + '%';
+        $('bcStatus').textContent = 'Отправлено ' + r.sent + ' из ' + total + (r.blocked ? ' · заблокировали бота: ' + r.blocked : '') + (r.failed ? ' · ошибок: ' + r.failed : '');
+        if(!r.remaining) break;
+        if(r.retry_after){ $('bcStatus').textContent += ' · Telegram просит подождать ' + r.retry_after + ' с'; await new Promise(res => setTimeout(res, r.retry_after * 1000)); }
+      }
+      bcRunning = false; $('bcEdit').disabled = false;
+      if(r && !r.remaining){ $('bcSend').textContent = 'Готово'; toast('Рассылка отправлена: ' + r.sent); }
+      else { $('bcSend').disabled = false; $('bcSend').textContent = 'Продолжить'; bcCurrent = { id, recipients: total }; }
+      loadBroadcasts();
+    }
+    async function loadBroadcasts(){
+      try{
+        const { broadcasts } = await serverGet('/api/admin/broadcasts');
+        $('bcList').replaceChildren(...broadcasts.filter(b => b.sent + b.failed + b.blocked > 0).slice(0, 5).map(b => {
+          const row = document.createElement('div'); row.className = 'pay-row';
+          const info = document.createElement('div');
+          info.append((b.photo_file_id ? '🖼 ' : '') + (b.text ? b.text.slice(0, 60) + (b.text.length > 60 ? '…' : '') : 'картинка'),
+            Object.assign(document.createElement('small'), { textContent:new Date(b.created_at * 1000).toLocaleString('ru-RU', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) + ' · доставлено ' + b.sent + (b.blocked ? ' · заблокировали ' + b.blocked : '') + (b.failed ? ' · ошибок ' + b.failed : '') }));
+          row.append(info);
+          if(b.remaining && !bcRunning){
+            const btn = Object.assign(document.createElement('button'), { className:'btn small', textContent:'Дослать ' + b.remaining });
+            btn.addEventListener('click', () => { bcCurrent = { id:b.id, recipients:b.remaining + b.sent + b.failed + b.blocked }; $('bcStep2').hidden = false; $('bcReady').textContent = 'Досылаю тем, кому ещё не отправлено.'; runBroadcast(b.id, bcCurrent.recipients); });
+            row.append(btn);
+          }
+          return row;
+        }));
+      }catch(e){}
+    }
+
     $('planForm').addEventListener('submit', async e => {
       e.preventDefault();
       $('planError').hidden = true;
@@ -2177,7 +2320,7 @@
     // news | trade | journal | coin_ETH | calc (BTC) | calc_SOL
     // Telegram's WebView can keep an old copy of this page for hours. Compare with the live file
     // and reload once with a fresh URL when a newer build is out.
-    const BUILD = '2026-12-26-stars1';
+    const BUILD = '2026-12-26-broadcast1';
     (async () => {
       try{
         const res = await fetch(location.pathname + '?build-check=' + Date.now(), { cache:'no-store' });

@@ -72,7 +72,7 @@ async function touchUser(env, u, kind, when = Math.floor(Date.now() / 1000)) {
 }
 
 function appButton(env, text, tab, style) {
-  return { text, web_app: { url: `${env.APP_URL}?tab=${tab}` }, ...(style ? { style } : {}) };
+  return { text, web_app: { url: `${env.APP_URL}?tab=${tab}&v=${env.APP_VERSION || ''}` }, ...(style ? { style } : {}) };
 }
 
 async function notifyAdmin(env, u, what) {
@@ -147,7 +147,12 @@ async function api(req, env, ctx, url) {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
   const auth = (req.headers.get('Authorization') || '').match(/^tma (.+)$/);
   const user = auth ? await verifyInitData(auth[1], env.BOT_TOKEN) : null;
-  if (!user) return json({ error: 'unauthorized' }, 401, h);
+  if (!user) {
+    // Why it failed, without secrets: which fields came and how old the signature is
+    const p = auth ? new URLSearchParams(auth[1]) : null;
+    console.warn('auth failed', url.pathname, auth ? { fields: [...p.keys()].join(','), age: Math.round(Date.now() / 1000 - Number(p.get('auth_date'))) } : 'no Authorization header');
+    return json({ error: 'unauthorized' }, 401, h);
+  }
 
   if (url.pathname === '/api/me') {
     ctx.waitUntil(touchUser(env, user, 'open').then(isNew => {
@@ -197,6 +202,9 @@ export default {
         setWebhook: await tg(env, 'setWebhook', {
           url: `${url.origin}/tg`, secret_token: env.WEBHOOK_SECRET,
           allowed_updates: ['message', 'my_chat_member'], drop_pending_updates: false,
+        }),
+        menuButton: await tg(env, 'setChatMenuButton', {
+          menu_button: { type: 'web_app', text: 'Открыть', web_app: { url: `${env.APP_URL}?v=${env.APP_VERSION || ''}` } },
         }),
         commands: await tg(env, 'setMyCommands', { commands: [{ command: 'start', description: 'Открыть меню' }] }),
         adminCommands: env.ADMIN_ID ? await tg(env, 'setMyCommands', {

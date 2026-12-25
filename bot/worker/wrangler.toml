@@ -7,6 +7,7 @@ workers_dev = true
 
 [vars]
 APP_URL = "https://saltprod.github.io/News/"
+APP_VERSION = "2026-12-26-admin2" # added to button links so Telegram can't show a cached old page
 ALLOWED_ORIGINS = "https://saltprod.github.io"
 TG_API = "https://api.telegram.org"
 

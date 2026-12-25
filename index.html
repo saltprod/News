@@ -461,7 +461,7 @@
           <p class="hint">Копии лент для чтения, когда источник не отвечает.</p>
           <button id="clearCache" class="btn">Очистить</button>
         </div>
-        <p class="hint">Версия от 26 декабря 2026 (сервер бота, вкладка «Админ»). Если видите старую — закройте приложение и откройте снова.</p>
+        <p class="hint">Версия от 26 декабря 2026 (вкладка «Админ», автообновление). Если видите старую — закройте приложение и откройте снова.</p>
       </div>
     </div>
   </div>
@@ -1933,6 +1933,20 @@
     selectSource(store.get(LS_SRC));
     // Where to open: a bot button passes ?tab=…, a t.me/…?startapp=… link passes the start parameter.
     // news | trade | journal | coin_ETH | calc (BTC) | calc_SOL
+    // Telegram's WebView can keep an old copy of this page for hours. Compare with the live file
+    // and reload once with a fresh URL when a newer build is out.
+    const BUILD = '2026-12-26-admin2';
+    (async () => {
+      try{
+        const res = await fetch(location.pathname + '?build-check=' + Date.now(), { cache:'no-store' });
+        const live = ((await res.text()).match(/const BUILD = '([^']+)'/) || [])[1];
+        if(live && live !== BUILD && !sessionStorage.getItem('reloaded-for-' + live)){
+          sessionStorage.setItem('reloaded-for-' + live, '1');
+          const u = new URL(location.href); u.searchParams.set('v', live);
+          location.replace(u.href);
+        }
+      }catch(e){}
+    })();
     let pendingCoin = null;
     function launchTarget(){
       const raw = (tg() && tg().initDataUnsafe && tg().initDataUnsafe.start_param)

@@ -47,7 +47,59 @@
     .busy svg{animation:spin 1s linear infinite}
     @keyframes spin{to{transform:rotate(360deg)}}
 
-    main{padding-top:12px;padding-bottom:calc(24px + var(--safe-bottom))}
+    main{padding-top:12px;padding-bottom:calc(80px + var(--safe-bottom))}
+    body:not([data-tab=trade]) .trade-only, body[data-tab=trade] .news-only{display:none !important}
+
+    /* Bottom tabs */
+    .tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;justify-content:center;padding-bottom:var(--safe-bottom);border-top:1px solid var(--line);background:var(--bg)}
+    .tab{flex:1;max-width:200px;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:56px;padding:7px 0 6px;border:0;background:none;color:var(--muted);font-size:12px;font-weight:500}
+    .tab svg{width:24px;height:24px}
+    .tab[aria-selected=true]{color:var(--link)}
+
+    /* Trading */
+    .lead{margin:0 0 12px;color:var(--muted);font-size:13px}
+    .coin{display:grid;grid-template-columns:minmax(0,1fr) 72px auto;align-items:center;gap:4px 12px;padding:12px 14px}
+    .coin-id{min-width:0}
+    .coin-id b{display:block;font-size:16px}
+    .coin-id span, .coin-price span{display:block;overflow:hidden;color:var(--muted);font-size:13px;text-overflow:ellipsis;white-space:nowrap}
+    .spark{width:72px;height:28px;overflow:visible}
+    .spark polyline{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+    .coin-price{text-align:right;font-variant-numeric:tabular-nums}
+    .coin-price b{display:block;font-size:15px;font-weight:600}
+    .coin-signal{grid-column:1 / -1;display:flex;align-items:center;gap:10px;min-width:0;margin-top:6px}
+    .coin-signal .why{min-width:0;color:var(--muted);font-size:13px;line-height:1.35}
+    .badge{flex:none;display:inline-flex;align-items:center;gap:7px;padding:3px 10px 3px 9px;border-radius:999px;background:rgba(159,179,214,.12);font-size:13px;font-weight:600;white-space:nowrap}
+    .badge::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--muted)}
+    .badge.buy{background:rgba(10,172,35,.17)} .badge.buy::before{background:#0aac23}
+    .badge.sell{background:rgba(220,60,61,.2)} .badge.sell::before{background:#dc3c3d}
+    .coin-hero{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:-4px 0 12px;font-variant-numeric:tabular-nums}
+    .coin-hero b{font-size:26px;font-weight:650}
+    .coin-hero span{color:var(--muted)}
+    .sheet-body h3{margin:24px 0 10px;font-size:17px}
+    .chart{margin:16px 0 0}
+    .chart figcaption{color:var(--muted);font-size:13px}
+    .legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin:6px 0 4px;font-size:13px}
+    .legend span{display:inline-flex;align-items:center;gap:6px}
+    .legend i{width:14px;height:2px;border-radius:1px}
+    .plot{position:relative;touch-action:pan-y}
+    .plot svg{display:block;width:100%;height:210px;overflow:visible}
+    .plot .grid{stroke:rgba(159,179,214,.14);stroke-width:1}
+    .plot text{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+    .plot .series{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+    .plot .cross{stroke:rgba(159,179,214,.5);stroke-width:1}
+    .plot .dot{stroke:var(--surface);stroke-width:2}
+    .tip{position:absolute;top:0;z-index:1;min-width:150px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--raised);box-shadow:0 6px 18px rgba(0,0,0,.4);font-size:12px;line-height:1.5;font-variant-numeric:tabular-nums;pointer-events:none}
+    .tip div{display:flex;align-items:center;gap:6px}
+    .tip i{width:8px;height:8px;border-radius:50%}
+    .tip b{margin-left:auto;padding-left:12px;font-weight:600}
+    .ind{margin:0;padding:0;list-style:none}
+    .ind li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;border-top:1px solid var(--line)}
+    .ind li:first-child{border-top:0}
+    .ind b{font-weight:600}
+    .ind .val{text-align:right;font-variant-numeric:tabular-nums}
+    .ind p{grid-column:1 / -1;margin:0;color:var(--muted);font-size:13px}
+    .vote{font-size:12px;font-weight:600;white-space:nowrap}
+    .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
     .notice{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;padding:8px 8px 8px 14px;border-radius:10px;background:var(--raised);font-size:13px}
 
     .news-list{display:flex;flex-direction:column;gap:8px}
@@ -114,7 +166,7 @@
     .group label.check{display:flex;margin-top:4px;line-height:1.35;align-items:center;gap:10px;min-height:44px;font-weight:400;cursor:pointer}
     .check input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--accent)}
 
-    .toast{position:fixed;left:50%;bottom:calc(76px + var(--safe-bottom));z-index:30;width:max-content;max-width:calc(100% - 32px);transform:translateX(-50%);padding:10px 16px;border:1px solid var(--line);border-radius:10px;background:var(--raised);box-shadow:0 8px 24px rgba(0,0,0,.45);font-size:14px;text-align:center;pointer-events:none}
+    .toast{position:fixed;left:50%;bottom:calc(72px + var(--safe-bottom));z-index:30;width:max-content;max-width:calc(100% - 32px);transform:translateX(-50%);padding:10px 16px;border:1px solid var(--line);border-radius:10px;background:var(--raised);box-shadow:0 8px 24px rgba(0,0,0,.45);font-size:14px;text-align:center;pointer-events:none}
     @media (prefers-reduced-motion:reduce){*{animation:none !important}}
   </style>
 </head>
@@ -122,7 +174,18 @@
   <div id="app">
     <header>
       <div class="bar wrap">
-        <div class="heading">
+        <div class="heading trade-only">
+          <h1>Торговля · Binance</h1>
+          <div class="picker">
+            <select id="tfSelect" aria-label="Таймфрейм сигналов">
+              <option value="1h">Сигналы на 1 час</option>
+              <option value="4h" selected>Сигналы на 4 часа</option>
+              <option value="1d">Сигналы на 1 день</option>
+            </select>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </div>
+        </div>
+        <div class="heading news-only">
           <h1 id="appTitle">Моя лента</h1>
           <div class="picker">
             <select id="sourceSelect" aria-label="Источник новостей"></select>
@@ -130,7 +193,7 @@
           </div>
         </div>
         <button id="btnLang" class="lang-btn" aria-pressed="true" title="Язык новостей"><span>Рус</span></button>
-        <button id="btnRefresh" class="icon-btn" aria-label="Обновить ленту" title="Обновить">
+        <button id="btnRefresh" class="icon-btn" aria-label="Обновить" title="Обновить">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/></svg>
         </button>
         <button id="btnSettings" class="icon-btn" aria-label="Настройки" title="Настройки">
@@ -139,11 +202,63 @@
       </div>
     </header>
 
-    <main class="wrap">
+    <main class="wrap news-only">
       <div id="notice" class="notice" hidden><span id="noticeText"></span><button id="noticeRetry" class="btn small">Повторить</button></div>
       <div id="news" class="news-list"></div>
       <button id="btnLoadMore" class="btn more" hidden></button>
     </main>
+
+    <main class="wrap trade-only">
+      <p class="lead"><span id="tradeUpdated">Цены Binance к USDT.</span> Сигналы считаются автоматически по RSI, MACD и скользящим средним — это подсказка, а не инвестиционная рекомендация.</p>
+      <div id="tradeNotice" class="notice" hidden><span id="tradeNoticeText"></span><button id="tradeRetry" class="btn small">Повторить</button></div>
+      <div id="coins" class="news-list" aria-live="polite"></div>
+    </main>
+
+    <nav class="tabs" role="tablist" aria-label="Разделы">
+      <button class="tab" role="tab" data-tab="news" aria-selected="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+        Новости
+      </button>
+      <button class="tab" role="tab" data-tab="trade" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16"/><path d="m4 15 5-5 4 3 7-7"/><path d="M15 6h5v5"/></svg>
+        Торговля
+      </button>
+    </nav>
+  </div>
+
+  <template id="coinTpl">
+    <article class="card coin">
+      <div class="coin-id"><b></b><span></span></div>
+      <svg class="spark" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline /></svg>
+      <div class="coin-price"><b></b><span></span></div>
+      <div class="coin-signal"><span class="badge"></span><span class="why"></span></div>
+    </article>
+  </template>
+
+  <div id="coinSheet" class="backdrop" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="coinTitle" tabindex="-1">
+      <div class="sheet-head"><span id="coinMeta"></span><button class="icon-btn" data-close aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <div class="sheet-body">
+        <h2 id="coinTitle"></h2>
+        <div class="coin-hero"><b id="coinPrice"></b><span id="coinChange"></span></div>
+        <span id="coinBadge" class="badge"></span>
+        <figure class="chart">
+          <figcaption id="chartCaption"></figcaption>
+          <div class="legend" aria-hidden="true">
+            <span><i style="background:#338ced"></i>Цена</span>
+            <span><i style="background:#e76624"></i>EMA 20</span>
+            <span><i style="background:#00a888"></i>EMA 50</span>
+          </div>
+          <div class="plot"><svg id="chart" role="img"></svg><div id="chartTip" class="tip" hidden></div></div>
+          <table class="sr" id="chartTable"></table>
+        </figure>
+        <h3>Почему такой сигнал</h3>
+        <ul id="indicators" class="ind"></ul>
+        <h3>Новости</h3>
+        <div id="coinNews" class="news-list"></div>
+      </div>
+      <div class="sheet-foot"><a id="coinLink" class="btn" target="_blank" rel="noopener noreferrer">Открыть на Binance</a></div>
+    </div>
   </div>
 
   <!-- Compact list row: headline + one meta line. Full text, translation and links live in the
@@ -204,6 +319,7 @@
           <p class="hint">Копии лент для чтения, когда источник не отвечает.</p>
           <button id="clearCache" class="btn">Очистить</button>
         </div>
+        <p class="hint">Версия от 26 декабря 2026. Если видите старую — закройте приложение и откройте снова.</p>
       </div>
     </div>
   </div>
@@ -213,6 +329,9 @@
   <script>
     'use strict';
     const $ = id => document.getElementById(id);
+    const activeTab = () => document.body.dataset.tab === 'trade' ? 'trade' : 'news';
+    const busy = { news:false, trade:false };
+    function setBusy(tab, on){ busy[tab] = on; $('btnRefresh').classList.toggle('busy', busy[activeTab()]); }
     const tg = () => window.Telegram && window.Telegram.WebApp;
     // Outside Telegram the SDK still defines WebApp, but reports platform "unknown".
     const inTelegram = () => !!tg() && tg().platform !== 'unknown';
@@ -410,7 +529,7 @@
     function writeCache(url, items){
       const entries = Object.entries({ ...readCache(), [url]:{ at:Date.now(), items:items.slice(0,30) } });
       entries.sort((a,b) => b[1].at - a[1].at);
-      store.set(LS_CACHE, JSON.stringify(Object.fromEntries(entries.slice(0,6))));
+      store.set(LS_CACHE, JSON.stringify(Object.fromEntries(entries.slice(0,10))));
     }
 
     /* ---------- Feed state & rendering ---------- */
@@ -440,7 +559,7 @@
       const seq = ++loadSeq, src = current;
       const cached = readCache()[src.url];
       $('notice').hidden = true;
-      $('btnRefresh').classList.add('busy');
+      setBusy('news', true);
       $('news').setAttribute('aria-busy','true');
       // Show the saved copy at once and refresh it in the background
       if(fresh) showNews(cached ? cached.items : []);
@@ -469,7 +588,7 @@
           $('notice').hidden = false;
         } else renderError(src);
       }finally{
-        if(seq === loadSeq){ $('btnRefresh').classList.remove('busy'); $('news').removeAttribute('aria-busy'); }
+        if(seq === loadSeq){ setBusy('news', false); $('news').removeAttribute('aria-busy'); }
       }
     }
 
@@ -512,7 +631,7 @@
         it.comments !== null && stat('💬', it.comments, 'Комментарии')
       ].filter(Boolean));
     }
-    const metaLine = it => [current.id === 'custom' ? it.source : current.name, timeAgo(it.date)].filter(Boolean).join(' · ');
+    const metaLine = it => [it.feedName || (current.id === 'custom' ? it.source : current.name), timeAgo(it.date)].filter(Boolean).join(' · ');
 
     function renderCard(it){
       const card = $('cardTpl').content.firstElementChild.cloneNode(true);
@@ -618,14 +737,32 @@
       push(false);
       return chunks;
     }
-    // Google Translate's free endpoint: no key, keeps line breaks. A form POST is a "simple"
-    // request, so there's no CORS preflight.
-    async function google(text){
-      const res = await fetchWithTimeout('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=ru&dt=t', { method:'POST', body:new URLSearchParams({ q:text }) }, 20000);
-      const out = (JSON.parse(res)[0] || []).map(seg => seg[0] || '').join('');
-      if(!out.trim()) throw new Error('google: empty translation');
-      return out;
+    // Google Translate's free endpoints: no key, keep line breaks, several texts per request.
+    // Two hosts with separate limits: when one refuses, the other takes over. A form POST is a
+    // "simple" request, so there's no CORS preflight.
+    const TRANSLATE_HOSTS = [
+      'https://translate.googleapis.com/translate_a/t?client=gtx&sl=auto&tl=ru',
+      'https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=ru'
+    ];
+    let translateHost = 0;
+    async function googleBatch(texts){
+      let lastError;
+      for(let k = 0; k < TRANSLATE_HOSTS.length; k++){
+        const i = (translateHost + k) % TRANSLATE_HOSTS.length;
+        try{
+          const body = new URLSearchParams();
+          texts.forEach(t => body.append('q', t));
+          const j = JSON.parse(await fetchWithTimeout(TRANSLATE_HOSTS[i], { method:'POST', body }, 20000));
+          // [[text, detectedLang], …] — or plain strings when the language is given
+          const out = (Array.isArray(j) ? j : []).map(x => Array.isArray(x) ? x[0] : x);
+          if(out.length !== texts.length || out.some(t => typeof t !== 'string')) throw new Error('unexpected answer');
+          translateHost = i;
+          return out;
+        }catch(e){ lastError = e; console.warn('translate via ' + hostOf(TRANSLATE_HOSTS[i]), e); }
+      }
+      throw lastError;
     }
+    const google = async text => (await googleBatch([text]))[0];
     async function translateFree(text){
       const chunks = splitIntoChunks(text, 4000);
       try{
@@ -636,19 +773,18 @@
         throw new UserError('Перевод сейчас недоступен. Попробуйте позже или добавьте ключ OpenAI в настройках.');
       }
     }
-    // Headlines go one per line, a few thousand characters per request. Returns false if any failed.
+    // Headlines go many per request. Returns false if any failed.
     async function translateTitles(items){
       const todo = items.filter(it => !it.titleRu && !isRussian(it.title));
       const batches = [];
       for(const it of todo){
         const last = batches[batches.length - 1];
-        if(last && last.reduce((n, x) => n + x.title.length + 1, 0) + it.title.length < 3500) last.push(it);
+        if(last && last.reduce((n, x) => n + x.title.length, 0) + it.title.length < 5000) last.push(it);
         else batches.push([it]);
       }
       const one = async batch => {
-        const lines = (await google(batch.map(it => it.title.replace(/\s+/g,' ')).join('\n'))).split('\n').map(l => l.trim());
-        if(lines.length === batch.length) batch.forEach((it, i) => { if(lines[i]) it.titleRu = lines[i]; });
-        else await Promise.all(batch.map(async it => { it.titleRu = (await google(it.title)).trim(); }));
+        const out = await googleBatch(batch.map(it => it.title));
+        batch.forEach((it, i) => { const t = out[i].trim(); if(t) it.titleRu = t; });
       };
       try{ await withTimeout(Promise.all(batches.map(one)), 10000); return true; }
       catch(e){ console.warn('titles', e); return false; }
@@ -685,10 +821,13 @@
     }
 
     /* ---------- Dialogs ---------- */
-    let layer = null; // { el, opener }
+    // Dialogs stack: an article opened from a coin sheet goes on top and closes back to it.
+    const layers = []; // [{ el, opener }]
     function openLayer(el){
-      closeLayer();
-      layer = { el, opener: document.activeElement };
+      layers.forEach(l => { l.el.inert = true; });
+      layers.push({ el, opener: document.activeElement });
+      el.style.zIndex = 20 + layers.length;
+      el.inert = false;
       el.hidden = false;
       document.body.classList.add('locked');
       $('app').inert = true;
@@ -697,11 +836,12 @@
       syncBackButton();
     }
     function closeLayer(){
-      if(!layer) return;
-      const { el, opener } = layer; layer = null;
+      const top = layers.pop();
+      if(!top) return;
+      const { el, opener } = top;
       el.hidden = true;
-      document.body.classList.remove('locked');
-      $('app').inert = false;
+      if(layers.length) layers[layers.length - 1].el.inert = false;
+      else { document.body.classList.remove('locked'); $('app').inert = false; }
       if(opener && opener.isConnected) opener.focus({ preventScroll:true });
       syncBackButton();
     }
@@ -794,9 +934,9 @@
       syncLangButton();
       const seq = ++langSeq, list = news, src = current;
       if(value === 'ru' && list.length){
-        $('btnRefresh').classList.add('busy');
+        setBusy('news', true);
         const ok = await translateTitles(list);
-        $('btnRefresh').classList.remove('busy');
+        setBusy('news', false);
         if(seq !== langSeq || news !== list) return;
         if(!ok) toast('Не удалось перевести заголовки');
         writeCache(src.url, list);
@@ -827,7 +967,7 @@
     }
     function syncBackButton(){
       if(!inTelegram() || !tg().isVersionAtLeast('6.1')) return;
-      if(layer) tg().BackButton.show(); else tg().BackButton.hide();
+      if(layers.length) tg().BackButton.show(); else tg().BackButton.hide();
     }
     function initTelegram(){
       if(!inTelegram()) return;
@@ -852,13 +992,382 @@
 
     /* ---------- Boot ---------- */
     syncLangButton();
+    /* ---------- Trading: indicators ---------- */
+    function sma(values, n){
+      const out = new Array(values.length).fill(null);
+      let sum = 0;
+      values.forEach((v, i) => { sum += v; if(i >= n) sum -= values[i - n]; if(i >= n - 1) out[i] = sum / n; });
+      return out;
+    }
+    // Seeded with the simple average of the first n values; nulls (warm-up) are skipped.
+    function ema(values, n){
+      const out = new Array(values.length).fill(null);
+      const start = values.findIndex(v => v !== null);
+      if(start < 0 || values.length - start < n) return out;
+      const k = 2 / (n + 1);
+      let prev = values.slice(start, start + n).reduce((a, b) => a + b, 0) / n;
+      out[start + n - 1] = prev;
+      for(let i = start + n; i < values.length; i++){ prev = values[i] * k + prev * (1 - k); out[i] = prev; }
+      return out;
+    }
+    // Wilder's RSI
+    function rsi(values, n = 14){
+      const out = new Array(values.length).fill(null);
+      if(values.length <= n) return out;
+      let gain = 0, loss = 0;
+      for(let i = 1; i <= n; i++){ const d = values[i] - values[i-1]; if(d > 0) gain += d; else loss -= d; }
+      gain /= n; loss /= n;
+      const value = () => loss === 0 ? 100 : 100 - 100 / (1 + gain / loss);
+      out[n] = value();
+      for(let i = n + 1; i < values.length; i++){
+        const d = values[i] - values[i-1];
+        gain = (gain * (n - 1) + Math.max(d, 0)) / n;
+        loss = (loss * (n - 1) + Math.max(-d, 0)) / n;
+        out[i] = value();
+      }
+      return out;
+    }
+    function macd(values){
+      const fast = ema(values, 12), slow = ema(values, 26);
+      const line = values.map((_, i) => fast[i] !== null && slow[i] !== null ? fast[i] - slow[i] : null);
+      const signal = ema(line, 9);
+      return { line, signal, hist: line.map((v, i) => v !== null && signal[i] !== null ? v - signal[i] : null) };
+    }
+    // How many candles ago a crossed b (within `within`), or -1
+    function crossAgo(a, b, within){
+      const last = a.length - 1, side = i => Math.sign(a[i] - b[i]);
+      for(let k = 0; k < within && last - k - 1 >= 0; k++){
+        const i = last - k;
+        if(a[i-1] === null || b[i-1] === null) break;
+        if(side(i) !== side(i-1)) return k;
+      }
+      return -1;
+    }
+    const candlesWord = n => n % 10 === 1 && n % 100 !== 11 ? 'свечу' : [2,3,4].includes(n % 10) && ![12,13,14].includes(n % 100) ? 'свечи' : 'свечей';
+    const agoText = k => k === 0 ? 'на последней свече' : k + ' ' + candlesWord(k) + ' назад';
+
+    // Four votes, each for growth (+1), against (−1) or neutral (0); their sum is the signal.
+    function analyze(closes){
+      const last = closes.length - 1;
+      const e20 = ema(closes, 20), e50 = ema(closes, 50), s200 = sma(closes, 200), r = rsi(closes), m = macd(closes);
+      const votes = [];
+      if(e50[last] !== null){
+        const up = e20[last] > e50[last], k = crossAgo(e20, e50, 6);
+        votes.push({ key:'Тренд', name:'Скользящие средние', value:'EMA 20 ' + (up ? '>' : '<') + ' EMA 50', vote: up ? 1 : -1,
+          text: (up ? 'Короткая средняя выше длинной: краткосрочный тренд вверх.' : 'Короткая средняя ниже длинной: краткосрочный тренд вниз.') + (k >= 0 ? ' Пересечение ' + agoText(k) + '.' : '') });
+      }
+      if(m.hist[last] !== null){
+        const up = m.hist[last] > 0, k = crossAgo(m.line, m.signal, 4);
+        votes.push({ key:'MACD', name:'MACD', value: (m.hist[last] > 0 ? '+' : '') + fmtNum(m.hist[last]), vote: up ? 1 : -1,
+          text: (up ? 'Линия MACD выше сигнальной: импульс растёт.' : 'Линия MACD ниже сигнальной: импульс слабеет.') + (k >= 0 ? ' Пересечение ' + agoText(k) + '.' : '') });
+      }
+      if(r[last] !== null){
+        const v = r[last];
+        votes.push({ key:'RSI', name:'RSI 14', value: v.toFixed(0), vote: v < 30 ? 1 : v > 70 ? -1 : 0, rsi:v,
+          text: v < 30 ? 'Ниже 30 — перепроданность: возможен отскок вверх.' : v > 70 ? 'Выше 70 — перекупленность: возможен откат вниз.' : 'Между 30 и 70 — нейтральная зона.' });
+      }
+      if(s200[last] !== null){
+        const up = closes[last] > s200[last];
+        votes.push({ key:'SMA 200', name:'Средняя за 200 свечей', value: (up ? 'цена выше' : 'цена ниже'), vote: up ? 1 : -1,
+          text: up ? 'Цена выше длинной средней: долгосрочный тренд вверх.' : 'Цена ниже длинной средней: долгосрочный тренд вниз.' });
+      }
+      const score = votes.reduce((n, v) => n + v.vote, 0);
+      const signal = score >= 3 ? ['buy','Сильная покупка'] : score >= 2 ? ['buy','Покупка'] : score <= -3 ? ['sell','Сильная продажа'] : score <= -2 ? ['sell','Продажа'] : ['','Нейтрально'];
+      return { votes, score, kind:signal[0], label:signal[1], e20, e50 };
+    }
+
+    /* ---------- Trading: data ---------- */
+    const COINS = [
+      { sym:'BTC', name:'Bitcoin', words:'bitcoin|биткоин|биткойн' },
+      { sym:'ETH', name:'Ethereum', words:'ethereum|ether|эфириум|эфир' },
+      { sym:'BNB', name:'BNB', words:'binance coin|bnb chain' },
+      { sym:'SOL', name:'Solana', words:'solana|солан' },
+      { sym:'XRP', name:'XRP', words:'ripple|рипл' },
+      { sym:'TON', name:'Toncoin', words:'toncoin|тонкоин' },
+      { sym:'DOGE', name:'Dogecoin', words:'dogecoin|догикоин' },
+      { sym:'ADA', name:'Cardano', words:'cardano|кардано' },
+      { sym:'TRX', name:'TRON', words:'tron' },
+      { sym:'AVAX', name:'Avalanche', words:'avalanche' },
+      { sym:'LINK', name:'Chainlink', words:'chainlink' },
+      { sym:'LTC', name:'Litecoin', words:'litecoin|лайткоин' }
+    ];
+    // Names match at a word start in any case ("биткоина" too); tickers only as whole uppercase words.
+    COINS.forEach(c => {
+      c.re = new RegExp('(?<![\\p{L}\\p{N}])(?:' + c.words + ')', 'iu');
+      c.ticker = new RegExp('(?<![\\p{L}\\p{N}$])\\$?' + c.sym + '(?![\\p{L}\\p{N}])', 'u');
+    });
+    const TIMEFRAMES = { '1h':'1 час', '4h':'4 часа', '1d':'1 день' };
+    const LS_TF = 'tg_minapp_tf_v1', LS_TAB = 'tg_minapp_tab_v1';
+    const BINANCE_HOSTS = ['https://data-api.binance.vision', 'https://api.binance.com'];
+    async function binance(path){
+      let lastError;
+      for(const host of BINANCE_HOSTS){
+        try{ return JSON.parse(await fetchWithTimeout(host + path, {}, 10000)); }
+        catch(e){ lastError = e; console.warn('binance ' + hostOf(host), e); }
+      }
+      throw lastError;
+    }
+    function fmtPrice(v){
+      const d = v >= 1000 ? 0 : v >= 1 ? 2 : 4;
+      return '$' + v.toLocaleString('ru-RU', { minimumFractionDigits:d, maximumFractionDigits:d });
+    }
+    function fmtNum(v){
+      const a = Math.abs(v);
+      return v.toLocaleString('ru-RU', { maximumSignificantDigits: a >= 100 ? 5 : 3 });
+    }
+    const fmtChange = v => (v > 0 ? '▲ +' : v < 0 ? '▼ −' : '') + Math.abs(v).toLocaleString('ru-RU', { minimumFractionDigits:2, maximumFractionDigits:2 }) + ' % за сутки';
+    const fmtTime = (t, tf) => new Date(t).toLocaleString('ru-RU', tf === '1d' ? { day:'numeric', month:'short' } : { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
+
+    let trade = null;   // { tf, at, coins:[{ ...coin, price, change, closes, times, a }] }
+    let tradeSeq = 0;
+    async function loadTrade(){
+      const seq = ++tradeSeq, tf = $('tfSelect').value;
+      setBusy('trade', true);
+      $('tradeNotice').hidden = true;
+      if(!trade || trade.tf !== tf) renderCoinSkeleton();
+      try{
+        const pairs = COINS.map(c => c.sym + 'USDT');
+        const [tickers, ...klines] = await Promise.all([
+          binance('/api/v3/ticker/24hr?symbols=' + encodeURIComponent(JSON.stringify(pairs))),
+          ...COINS.map(c => binance('/api/v3/klines?symbol=' + c.sym + 'USDT&interval=' + tf + '&limit=301').catch(() => null))
+        ]);
+        if(seq !== tradeSeq) return;
+        const bySymbol = new Map(tickers.map(t => [t.symbol, t]));
+        const coins = COINS.map((c, i) => {
+          const t = bySymbol.get(c.sym + 'USDT'), k = klines[i];
+          if(!t || !Array.isArray(k) || k.length < 60) return null;
+          const closed = k.slice(0, -1); // the last candle is still forming
+          const closes = closed.map(x => +x[4]);
+          return { ...c, price:+t.lastPrice, change:+t.priceChangePercent, closes, times:closed.map(x => x[0]), a:analyze(closes) };
+        }).filter(Boolean);
+        if(!coins.length) throw new Error('no market data');
+        trade = { tf, at:Date.now(), coins };
+        renderCoins();
+        if(coins.length < COINS.length){ $('tradeNoticeText').textContent = 'Не все монеты загрузились.'; $('tradeNotice').hidden = false; }
+        if(coinView && $('coinSheet').hidden === false) renderCoinSheet(false);
+      }catch(e){
+        if(seq !== tradeSeq) return;
+        console.error('trade', e);
+        if(trade && trade.tf === tf){ $('tradeNoticeText').textContent = 'Не удалось обновить цены. Данные от ' + fmtTime(trade.at) + '.'; $('tradeNotice').hidden = false; }
+        else renderTradeError();
+      }finally{
+        if(seq === tradeSeq) setBusy('trade', false);
+      }
+    }
+    function renderCoinSkeleton(){
+      $('coins').replaceChildren(...COINS.slice(0, 6).map(() => {
+        const el = document.createElement('div'); el.className = 'card'; el.setAttribute('aria-hidden','true');
+        el.innerHTML = '<div class="skeleton" style="width:40%"></div><div class="skeleton" style="width:80%"></div>';
+        return el;
+      }));
+    }
+    function renderTradeError(){
+      const el = document.createElement('div'); el.className = 'empty'; el.setAttribute('role','alert');
+      el.innerHTML = '<strong>Не удалось загрузить цены</strong><p>Binance не ответил. Проверьте соединение и попробуйте ещё раз.</p>';
+      const btn = document.createElement('button'); btn.className = 'btn primary'; btn.textContent = 'Повторить';
+      btn.addEventListener('click', loadTrade);
+      el.append(btn);
+      $('coins').replaceChildren(el);
+    }
+    const shortWhy = a => a.votes.map(v => v.key === 'RSI' ? 'RSI ' + v.value : v.key + ' ' + (v.vote > 0 ? '↑' : v.vote < 0 ? '↓' : '·')).map(t => t.replace(/ /g, '\u00a0')).join(' · ');
+    function setBadge(el, a){ el.className = 'badge ' + a.kind; el.textContent = a.label; }
+    function sparkPoints(values){
+      const min = Math.min(...values), max = Math.max(...values), span = max - min || 1;
+      return values.map((v, i) => (i / (values.length - 1) * 100).toFixed(2) + ',' + (100 - (v - min) / span * 100).toFixed(2)).join(' ');
+    }
+    function renderCoins(){
+      $('tradeUpdated').textContent = 'Цены Binance к USDT, обновлено ' + new Date(trade.at).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' }) + '.';
+      $('coins').replaceChildren(...trade.coins.map(c => {
+        const card = $('coinTpl').content.firstElementChild.cloneNode(true);
+        const q = sel => card.querySelector(sel);
+        q('.coin-id b').textContent = c.sym;
+        q('.coin-id span').textContent = c.name;
+        q('.spark polyline').setAttribute('points', sparkPoints(c.closes.slice(-48)));
+        q('.coin-price b').textContent = fmtPrice(c.price);
+        q('.coin-price span').textContent = fmtChange(c.change).replace(' за сутки', '');
+        setBadge(q('.badge'), c.a);
+        q('.why').textContent = shortWhy(c.a);
+        card.tabIndex = 0;
+        card.setAttribute('role', 'button');
+        card.setAttribute('aria-label', c.name + ', ' + fmtPrice(c.price) + ', сигнал: ' + c.a.label);
+        card.addEventListener('click', () => openCoin(c.sym));
+        card.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openCoin(c.sym); } });
+        return card;
+      }));
+    }
+
+    /* ---------- Trading: coin sheet ---------- */
+    let coinView = null; // { sym }
+    function openCoin(sym){
+      coinView = { sym };
+      openLayer($('coinSheet')); // first, so the chart can measure its real width
+      renderCoinSheet(true);
+      renderCoinNews(trade.coins.find(c => c.sym === sym));
+    }
+    function renderCoinSheet(first){
+      const c = trade.coins.find(x => x.sym === coinView.sym);
+      if(!c) return;
+      $('coinTitle').textContent = c.name + ' · ' + c.sym;
+      $('coinMeta').textContent = 'Свечи по ' + TIMEFRAMES[trade.tf] + ' · обновлено ' + new Date(trade.at).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' });
+      $('coinPrice').textContent = fmtPrice(c.price);
+      $('coinChange').textContent = fmtChange(c.change);
+      setBadge($('coinBadge'), c.a);
+      $('coinBadge').textContent = c.a.label + ' · ' + (c.a.score > 0 ? '+' : '') + c.a.score + ' из ' + c.a.votes.length;
+      $('coinLink').href = 'https://www.binance.com/ru/trade/' + c.sym + '_USDT';
+      drawChart(c);
+      $('indicators').replaceChildren(...c.a.votes.map(v => {
+        const li = document.createElement('li');
+        const name = document.createElement('b'); name.textContent = v.name;
+        const val = document.createElement('span'); val.className = 'val';
+        const vote = document.createElement('span'); vote.className = 'vote';
+        vote.textContent = v.vote > 0 ? '▲ за рост' : v.vote < 0 ? '▼ за падение' : '● нейтрально';
+        val.append(v.value + ' ', vote);
+        const p = document.createElement('p'); p.textContent = v.text;
+        li.append(name, val, p);
+        return li;
+      }));
+      if(first) $('coinSheet').querySelector('.sheet-body').scrollTop = 0;
+    }
+
+    // Price and both EMAs over the last 120 closed candles, with a crosshair tooltip.
+    const CHART_SERIES = [
+      { key:'closes', name:'Цена', color:'#338ced' },
+      { key:'e20', name:'EMA 20', color:'#e76624' },
+      { key:'e50', name:'EMA 50', color:'#00a888' }
+    ];
+    function drawChart(c){
+      const svg = $('chart'), N = Math.min(120, c.closes.length), from = c.closes.length - N;
+      const data = { closes:c.closes.slice(from), e20:c.a.e20.slice(from), e50:c.a.e50.slice(from) };
+      const times = c.times.slice(from);
+      const W = svg.clientWidth || 320, H = 210, top = 8, bottom = 22, right = 64;
+      const vals = CHART_SERIES.flatMap(s => data[s.key]).filter(v => v !== null);
+      let min = Math.min(...vals), max = Math.max(...vals);
+      const pad = (max - min) * 0.06 || max * 0.01; min -= pad; max += pad;
+      const x = i => i / (N - 1) * (W - right), y = v => top + (1 - (v - min) / (max - min)) * (H - top - bottom);
+      const NS = 'http://www.w3.org/2000/svg';
+      const el = (tag, attrs, text) => { const n = document.createElementNS(NS, tag); for(const k in attrs) n.setAttribute(k, attrs[k]); if(text !== undefined) n.textContent = text; return n; };
+      svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+      svg.setAttribute('aria-label', 'График ' + c.sym + ': цена от ' + fmtPrice(Math.min(...data.closes)) + ' до ' + fmtPrice(Math.max(...data.closes)) + ', последняя ' + fmtPrice(data.closes[N-1]));
+      const nodes = [];
+      for(let g = 0; g < 4; g++){
+        const v = min + (max - min) * (g + 0.5) / 4, gy = y(v);
+        nodes.push(el('line', { class:'grid', x1:0, x2:W - right, y1:gy, y2:gy }), el('text', { x:W - right + 6, y:gy + 4 }, fmtPrice(v)));
+      }
+      nodes.push(el('text', { x:0, y:H - 4 }, fmtTime(times[0], trade.tf)), el('text', { x:W - right, y:H - 4, 'text-anchor':'end' }, fmtTime(times[N-1], trade.tf)));
+      for(const s of CHART_SERIES.slice().reverse()){
+        const pts = data[s.key].map((v, i) => v === null ? null : x(i).toFixed(1) + ',' + y(v).toFixed(1)).filter(Boolean).join(' ');
+        nodes.push(el('polyline', { class:'series', points:pts, stroke:s.color }));
+      }
+      const cross = el('line', { class:'cross', y1:top, y2:H - bottom, visibility:'hidden' });
+      const dots = CHART_SERIES.map(s => el('circle', { class:'dot', r:4, fill:s.color, visibility:'hidden' }));
+      nodes.push(cross, ...dots);
+      svg.replaceChildren(...nodes);
+
+      const tip = $('chartTip');
+      const show = clientX => {
+        const box = svg.getBoundingClientRect();
+        const i = Math.max(0, Math.min(N - 1, Math.round((clientX - box.left) / box.width * W / (W - right) * (N - 1))));
+        const cx = x(i);
+        cross.setAttribute('x1', cx); cross.setAttribute('x2', cx); cross.setAttribute('visibility', 'visible');
+        CHART_SERIES.forEach((s, k) => {
+          const v = data[s.key][i];
+          dots[k].setAttribute('visibility', v === null ? 'hidden' : 'visible');
+          if(v !== null){ dots[k].setAttribute('cx', cx); dots[k].setAttribute('cy', y(v)); }
+        });
+        tip.replaceChildren(Object.assign(document.createElement('div'), { textContent: fmtTime(times[i], trade.tf) }), ...CHART_SERIES.filter(s => data[s.key][i] !== null).map(s => {
+          const row = document.createElement('div');
+          const sw = document.createElement('i'); sw.style.background = s.color;
+          const b = document.createElement('b'); b.textContent = fmtPrice(data[s.key][i]);
+          row.append(sw, s.name, b);
+          return row;
+        }));
+        tip.hidden = false;
+        const px = cx / W * box.width, tw = tip.offsetWidth;
+        tip.style.left = Math.max(0, Math.min(box.width - tw, px + 12 + tw > box.width ? px - tw - 12 : px + 12)) + 'px';
+      };
+      const hide = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); dots.forEach(d => d.setAttribute('visibility', 'hidden')); };
+      svg.onpointermove = e => show(e.clientX);
+      svg.onpointerdown = e => show(e.clientX);
+      svg.onpointerleave = hide;
+      hide();
+
+      $('chartCaption').textContent = 'Цена закрытия и скользящие средние, последние ' + N + ' ' + candlesWord(N) + ' по ' + TIMEFRAMES[trade.tf];
+      const table = $('chartTable');
+      table.innerHTML = '<caption>Последние 20 свечей</caption><tr><th>Время</th><th>Цена</th><th>EMA 20</th><th>EMA 50</th></tr>';
+      for(let i = N - 20; i < N; i++){
+        const tr = document.createElement('tr');
+        [fmtTime(times[i], trade.tf), ...CHART_SERIES.map(s => data[s.key][i] === null ? '—' : fmtPrice(data[s.key][i]))].forEach(t => tr.append(Object.assign(document.createElement('td'), { textContent:t })));
+        table.append(tr);
+      }
+    }
+    window.addEventListener('resize', () => { if(coinView && !$('coinSheet').hidden) renderCoinSheet(false); });
+
+    /* ---------- Trading: coin news ---------- */
+    const CRYPTO_FEEDS = [
+      { name:'ForkLog', url:'https://forklog.com/feed' },
+      { name:'CoinTelegraph', url:'https://cointelegraph.com/rss' },
+      { name:'CoinDesk', url:'https://www.coindesk.com/arc/outboundfeeds/rss/' }
+    ];
+    let cryptoNews = null; // { at, promise }
+    function getCryptoNews(){
+      if(!cryptoNews || Date.now() - cryptoNews.at > 10 * 60000){
+        const promise = Promise.allSettled(CRYPTO_FEEDS.map(async f => {
+          let items;
+          try{ items = await fetchRss(f.url); writeCache(f.url, items); }
+          catch(e){ const c = readCache()[f.url]; if(!c) throw e; items = c.items; }
+          return items.map(it => ({ ...it, feedName:f.name }));
+        })).then(results => {
+          const all = results.flatMap(r => r.status === 'fulfilled' ? r.value : []);
+          if(!all.length) throw new Error('no crypto news');
+          const seen = new Set();
+          return all.filter(it => !seen.has(it.link) && seen.add(it.link)).sort((a, b) => (b.date || 0) - (a.date || 0));
+        });
+        cryptoNews = { at:Date.now(), promise };
+        promise.catch(() => { cryptoNews = null; });
+      }
+      return cryptoNews.promise;
+    }
+    async function renderCoinNews(c){
+      const box = $('coinNews'), sym = c.sym;
+      box.replaceChildren(Object.assign(document.createElement('p'), { className:'hint', textContent:'Загружаем новости…' }));
+      let items;
+      try{
+        const all = await getCryptoNews();
+        items = all.filter(it => { const t = it.title + ' ' + it.summary.slice(0, 400); return c.re.test(t) || c.ticker.test(t); }).slice(0, 8);
+        if(lang() === 'ru') await translateTitles(items);
+      }catch(e){ console.warn('coin news', e); items = null; }
+      if(!coinView || coinView.sym !== sym) return;
+      if(!items || !items.length){
+        box.replaceChildren(Object.assign(document.createElement('p'), { className:'hint', textContent: items ? 'Свежих новостей о ' + c.name + ' нет в ForkLog, CoinTelegraph и CoinDesk.' : 'Не удалось загрузить новости. Попробуйте позже.' }));
+        return;
+      }
+      box.replaceChildren(...items.map(renderCard));
+    }
+
+    /* ---------- Tabs ---------- */
+    function setTab(tab){
+      document.body.dataset.tab = tab;
+      store.set(LS_TAB, tab);
+      document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+      $('btnRefresh').classList.toggle('busy', busy[tab]);
+      window.scrollTo(0, 0);
+      if(tab === 'trade' && (!trade || trade.tf !== $('tfSelect').value || Date.now() - trade.at > 60000)) loadTrade();
+    }
+    document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+    $('tfSelect').addEventListener('change', e => { store.set(LS_TF, e.target.value); loadTrade(); });
+    $('tradeRetry').addEventListener('click', loadTrade);
+    // Prices refresh every minute while the tab is on screen
+    setInterval(() => { if(activeTab() === 'trade' && !document.hidden && !busy.trade) loadTrade(); }, 60000);
+
     if(tg()) initTelegram(); else $('tgSdk').addEventListener('load', initTelegram);
     $('sourceSelect').addEventListener('change', e => selectSource(e.target.value));
-    $('btnRefresh').addEventListener('click', () => load());
+    $('btnRefresh').addEventListener('click', () => activeTab() === 'trade' ? loadTrade() : load());
     $('noticeRetry').addEventListener('click', () => load());
     $('btnLoadMore').addEventListener('click', () => { const [first] = renderMore(); if(first) first.querySelector('.ttl').focus({ preventScroll:true }); });
     store.del('tg_minapp_last_v1'); // pre-v2 cache: one list shared by all sources
+    if(TIMEFRAMES[store.get(LS_TF)]) $('tfSelect').value = store.get(LS_TF);
     selectSource(store.get(LS_SRC));
+    setTab(store.get(LS_TAB) === 'trade' ? 'trade' : 'news');
   </script>
 </body>
 </html>

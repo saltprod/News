@@ -59,6 +59,36 @@
     .msg:last-child{border-bottom:0}
     .msg time{display:block;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
     .msg p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+
+    /* Paid plan: locked tabs show a showcase instead of their content */
+    body[data-locked] main.trade-only, body[data-locked] main.journal-only, body[data-locked] .heading .picker{display:none !important}
+    body:not([data-locked]) .paywall-only{display:none !important}
+    body:not([data-pro]) #sourcePicker, body[data-pro] #freeSource{display:none !important}
+    body:not([data-pro]) #feedForm{display:none !important}
+    #freeSource{margin:0;color:var(--muted);font-size:15px;font-weight:600;line-height:32px}
+    .pw{max-width:520px;margin:8px auto 0;text-align:center}
+    .pw h2{margin:6px 0 4px;font-size:22px;font-weight:700}
+    .pw .sub{margin:0 0 16px;color:var(--muted);font-size:15px}
+    .pw ul{margin:0 0 16px;padding:0;list-style:none;text-align:left}
+    .pw li{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.35}
+    .pw li:last-child{border-bottom:0}
+    .pw li span{flex:none;font-size:20px;line-height:1.2}
+    .pw li small{display:block;color:var(--muted);font-size:13px}
+    .pw-demo{display:block;width:100%;height:72px;margin:0 0 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+    .pw .btn{width:100%}
+    .pw .btn + .btn{margin-top:8px}
+    .pw .fine{margin:14px 0 0;color:var(--muted);font-size:12px;line-height:1.45}
+    .pw .status{margin:0 0 12px;padding:8px 12px;border-radius:10px;background:var(--raised);font-size:13px}
+    .badge-pro{margin-left:6px;padding:1px 7px;border-radius:999px;background:rgba(255,196,0,.18);color:#ffd36b;font-size:12px;font-weight:600}
+    .pay-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+    .pay-row:last-child{border-bottom:0}
+    .pay-row small{display:block;color:var(--muted);font-size:12px}
+    .pay-row s{color:var(--muted)}
+    .plan-form{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}
+    .plan-form label{font-size:13px;color:var(--muted)}
+    .acc-box{margin:12px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:12px}
+    .acc-box .row{align-items:center}
+    .acc-box .field{width:90px}
     .big-title{margin:0;font-size:19px;font-weight:650;line-height:32px}
 
     /* Bottom tabs */
@@ -232,7 +262,8 @@
         </div>
         <div class="heading news-only">
           <h1 id="appTitle">Моя лента</h1>
-          <div class="picker">
+          <p id="freeSource">The New York Times</p>
+          <div class="picker" id="sourcePicker">
             <select id="sourceSelect" aria-label="Источник новостей"></select>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </div>
@@ -270,10 +301,46 @@
       <p id="jStorage" class="hint" role="status"></p>
     </main>
 
+    <main class="wrap paywall-only" id="paywall">
+      <div class="pw">
+        <p id="pwStatus" class="status" hidden></p>
+        <h2>⭐ Трейдер</h2>
+        <p class="sub">Инструменты для криптотрейдинга прямо в Telegram</p>
+        <svg class="pw-demo" viewBox="0 0 300 72" preserveAspectRatio="none" aria-hidden="true">
+          <polyline fill="none" stroke="#338ced" stroke-width="2" vector-effect="non-scaling-stroke" points="0,52 20,48 40,54 60,40 80,44 100,30 120,36 140,26 160,32 180,20 200,28 220,18 240,24 260,12 280,16 300,8"/>
+          <polyline fill="none" stroke="#e76624" stroke-width="2" vector-effect="non-scaling-stroke" points="0,54 50,48 100,40 150,32 200,26 250,19 300,13"/>
+        </svg>
+        <ul>
+          <li><span>📈</span><div>Сигналы по 12 монетам<small>RSI, MACD и скользящие средние на 1 ч, 4 ч и 1 день, график и новости по монете</small></div></li>
+          <li><span>🧮</span><div>Калькулятор позиции<small>Размер сделки по депозиту, риску и стопу, предупреждения о плече</small></div></li>
+          <li><span>📒</span><div>Дневник сделок<small>Процент прибыльных и итог; виден на всех ваших устройствах</small></div></li>
+          <li><span>📰</span><div>31 источник новостей<small>Вместо одной ленты The New York Times</small></div></li>
+        </ul>
+        <button id="pwBuy" class="btn primary"></button>
+        <button id="pwTrial" class="btn" hidden></button>
+        <a id="pwOpenTg" class="btn primary" href="https://t.me/Cryptotradr_bot" target="_blank" rel="noopener noreferrer" hidden>Открыть в Telegram</a>
+        <p class="fine">Подписка на 30 дней в Telegram Stars, продлевается сама. Отменить можно в любой момент в настройках Telegram, доступ останется до конца срока. Сигналы — подсказка по индикаторам, а не инвестиционная рекомендация. Условия — команда /terms в боте.</p>
+      </div>
+    </main>
+
     <main class="wrap admin-only">
       <div id="aStats" class="stat-tiles"></div>
       <div id="aNotice" class="notice" hidden><span id="aNoticeText"></span><button id="aRetry" class="btn small">Повторить</button></div>
       <div id="aEmpty" class="empty" hidden><strong>Пока никого</strong><p>Здесь появятся люди, которые пишут боту или открывают приложение.</p></div>
+      <h2 class="section">Деньги</h2>
+      <div id="mStats" class="stat-tiles"></div>
+      <div class="acc-box">
+        <form id="planForm" class="plan-form" novalidate>
+          <label>Цена в месяц, ⭐<input id="planPrice" class="field" inputmode="numeric" autocomplete="off" /></label>
+          <label>Пробный, дней<input id="planTrial" class="field" inputmode="numeric" autocomplete="off" /></label>
+          <button class="btn primary">Сохранить</button>
+        </form>
+        <p id="planError" class="error" role="alert" hidden></p>
+        <p class="hint">Новая цена действует для новых счетов; уже оформленные подписки продлеваются по старой.</p>
+      </div>
+      <h2 class="section" id="mPaysTitle">Последние платежи</h2>
+      <div id="mPays"></div>
+      <h2 class="section">Люди</h2>
       <div id="aUsers" class="news-list" aria-live="polite"></div>
       <p class="hint">Новые люди приходят вам уведомлением от бота. Видно только вам: сервер проверяет подпись Telegram.</p>
     </main>
@@ -403,6 +470,16 @@
       <div class="sheet-head"><h2 id="uTitle"></h2><button class="icon-btn" data-close aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
       <div class="sheet-body">
         <p id="uMeta" class="hint"></p>
+        <div class="acc-box">
+          <strong id="uAccess"></strong>
+          <div class="row">
+            <input id="uDays" class="field" inputmode="numeric" value="30" aria-label="Дней доступа" />
+            <button id="uGrant" class="btn small primary">Выдать дней</button>
+            <button id="uRevoke" class="btn small">Забрать доступ</button>
+            <button id="uCancel" class="btn small" hidden>Отменить подписку</button>
+          </div>
+          <p id="uAccError" class="error" role="alert" hidden></p>
+        </div>
         <h3 class="section">Сообщения боту</h3>
         <div id="uMsgs" aria-live="polite"></div>
       </div>
@@ -461,7 +538,7 @@
           <p class="hint">Копии лент для чтения, когда источник не отвечает.</p>
           <button id="clearCache" class="btn">Очистить</button>
         </div>
-        <p class="hint">Версия от 26 декабря 2026 (вкладка «Админ», автообновление). Если видите старую — закройте приложение и откройте снова.</p>
+        <p class="hint">Версия от 26 декабря 2026 (подписка «Трейдер» за Stars). Если видите старую — закройте приложение и откройте снова.</p>
       </div>
     </div>
   </div>
@@ -1125,8 +1202,8 @@
         const user = wa.initDataUnsafe && wa.initDataUnsafe.user;
         const name = user && (user.first_name || user.username);
         if(name) $('appTitle').textContent = 'Моя лента · ' + name;
-        syncJournal(true);
-        checkAdmin();
+        if(isPro()) syncJournal(true);
+        checkAccess();
       }catch(e){ console.warn('Telegram init', e); }
     }
     // target=_blank is unreliable inside Telegram's WebView
@@ -1701,7 +1778,7 @@
       clearTimeout(calcSaveTimer);
       calcSaveTimer = setTimeout(() => cloudCall('setItem', 'calc', value).catch(e => console.warn('cloud calc', e)), 1500);
     }
-    document.addEventListener('visibilitychange', () => { if(!document.hidden && activeTab() === 'journal') syncJournal(); });
+    document.addEventListener('visibilitychange', () => { if(!document.hidden && activeTab() === 'journal' && isPro()) syncJournal(); });
     const pnlOf = (t, exit) => (exit - t.entry) * t.size * (t.side === 'long' ? 1 : -1);
     const riskOf = t => Math.abs(t.entry - t.stop) * t.size;
     const priceOf = sym => { const c = trade && trade.coins.find(x => x.sym === sym); return c ? c.price : null; };
@@ -1819,23 +1896,112 @@
     // The bot's server. It checks Telegram's signature on initData, so the admin tab can't be faked.
     const BOT_SERVER = 'https://cryptotradr-bot.ilyxich-959.workers.dev';
     let isAdmin = false, wantAdmin = false, adminData = null;
-    async function serverGet(path){
+    async function serverCall(path, body){
       const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 12000);
       try{
-        const res = await fetch(BOT_SERVER + path, { headers:{ Authorization:'tma ' + tg().initData }, signal:ctrl.signal });
-        if(!res.ok) throw new Error('HTTP ' + res.status);
-        return await res.json();
+        const res = await fetch(BOT_SERVER + path, {
+          method: body ? 'POST' : 'GET', signal:ctrl.signal,
+          headers:{ Authorization:'tma ' + tg().initData, ...(body ? { 'Content-Type':'application/json' } : {}) },
+          body: body ? JSON.stringify(body) : undefined,
+        });
+        const data = await res.json().catch(() => ({}));
+        if(!res.ok){ const e = new Error(data.error || 'HTTP ' + res.status); e.status = res.status; e.data = data; throw e; }
+        return data;
       }finally{ clearTimeout(timer); }
     }
-    async function checkAdmin(){
+    const serverGet = path => serverCall(path);
+
+    /* ---------- Paid plan «Трейдер»: the server decides, by Telegram's signature ---------- */
+    // Free: news from The New York Times. Trader (Stars): trading, journal and all sources. The owner: everything.
+    const LS_ACCESS = 'tg_minapp_access_v1';
+    const NO_ACCESS = { pro:false, admin:false, price:150, trial_days:3, trial_available:true };
+    // Started from Telegram? The SDK loads async, so also look at the launch parameters.
+    const launchedInTelegram = () => inTelegram() || /tgWebApp(Data|Platform)=/.test(location.hash);
+    // The last answer from the server, so a paid user doesn't see the showcase flash on start.
+    // Only inside Telegram, and the server's next answer always wins.
+    function cachedAccess(){
+      if(!launchedInTelegram()) return NO_ACCESS;
+      try{
+        const a = JSON.parse(store.get(LS_ACCESS) || 'null');
+        if(a && (a.admin || (a.pro && a.expires_at * 1000 > Date.now()))) return a;
+        return a ? { ...a, pro:false, admin:false } : NO_ACCESS;
+      }catch(e){ return NO_ACCESS; }
+    }
+    let access = cachedAccess(), accessKnown = false;
+    const isPro = () => !!(access.pro || access.admin);
+    const locked = tab => (tab === 'trade' || tab === 'journal') && !isPro();
+
+    function applyAccess(a){
+      const wasPro = isPro();
+      access = a; isAdmin = !!a.admin;
+      if(launchedInTelegram()) store.set(LS_ACCESS, JSON.stringify(a));
+      document.body.toggleAttribute('data-pro', isPro());
+      document.querySelector('.tab[data-tab=admin]').hidden = !isAdmin;
+      renderPaywall();
+      if(wasPro !== isPro()){
+        if(!isPro() && current && current.id !== 'nytimes') selectSource('nytimes');
+        if(isPro()) syncJournal(true); // access arrived after start: pull the journal and calculator settings now
+        setTab(activeTab()); // opens or locks the current tab
+      }else document.body.toggleAttribute('data-locked', locked(activeTab()));
+      if(isAdmin && wantAdmin){ wantAdmin = false; setTab('admin'); }
+    }
+    async function checkAccess(){
       if(!BOT_SERVER || !tg() || !tg().initData) return;
       try{
         const me = await serverGet('/api/me'); // also counts this visit
-        isAdmin = !!me.admin;
-        document.querySelector('.tab[data-tab=admin]').hidden = !isAdmin;
-        if(isAdmin && wantAdmin) setTab('admin');
+        accessKnown = true;
+        applyAccess(me);
       }catch(e){ console.warn('bot server', e); }
     }
+    const dateRu = sec => new Date(sec * 1000).toLocaleDateString('ru-RU', { day:'numeric', month:'long' });
+    function renderPaywall(){
+      const inTg = launchedInTelegram();
+      $('pwBuy').hidden = !inTg; $('pwOpenTg').hidden = inTg;
+      $('pwBuy').textContent = 'Открыть за ' + access.price + ' ⭐ в месяц';
+      $('pwTrial').hidden = !inTg || !access.trial_available;
+      $('pwTrial').textContent = 'Попробовать ' + plural(access.trial_days, 'день', 'дня', 'дней') + ' бесплатно';
+      const ex = access.expired;
+      $('pwStatus').hidden = !ex;
+      if(ex) $('pwStatus').textContent = (ex.source === 'trial' ? 'Пробный период закончился ' : ex.source === 'stars' ? 'Подписка закончилась ' : 'Доступ закончился ') + dateRu(ex.at) + '. Дневник сохранён — он появится снова после оплаты.';
+    }
+    // After payment Telegram tells our server; ask it until access shows up.
+    async function waitForAccess(){
+      for(let i = 0; i < 10; i++){
+        await new Promise(res => setTimeout(res, i ? 1500 : 500));
+        try{ const me = await serverGet('/api/me'); if(me.pro){ applyAccess(me); return true; } }catch(e){}
+      }
+      return false;
+    }
+    $('pwBuy').addEventListener('click', async () => {
+      const btn = $('pwBuy');
+      if(btn.disabled) return;
+      btn.disabled = true;
+      try{
+        const { url } = await serverCall('/api/invoice', {});
+        if(!tg().isVersionAtLeast('6.1')){ tg().openTelegramLink(url); return; }
+        tg().openInvoice(url, async status => {
+          if(status === 'paid'){
+            toast('Оплачено! Открываю…');
+            if(!(await waitForAccess())) toast('Оплата прошла, доступ появится через минуту. Если нет — /paysupport в боте.');
+            else toast('«Трейдер» открыт ⭐');
+          }else if(status === 'failed') toast('Оплата не прошла. Попробуйте ещё раз.');
+        });
+      }catch(e){ toast('Не удалось создать счёт. Проверьте интернет и повторите.'); }
+      finally{ btn.disabled = false; }
+    });
+    $('pwTrial').addEventListener('click', async () => {
+      const btn = $('pwTrial');
+      if(btn.disabled) return;
+      btn.disabled = true;
+      try{
+        const me = await serverCall('/api/trial', {});
+        applyAccess(me);
+        toast('Пробный период до ' + dateRu(me.expires_at));
+      }catch(e){
+        if(e.data && 'pro' in e.data) applyAccess(e.data);
+        toast(e.status === 409 ? 'Пробный период уже использован' : 'Не получилось. Проверьте интернет.');
+      }finally{ btn.disabled = false; }
+    });
     const seenAgo = sec => {
       const m = Math.floor((Date.now() / 1000 - sec) / 60);
       if(m < 1) return 'только что';
@@ -1851,7 +2017,8 @@
       busy.admin = true; $('btnRefresh').classList.toggle('busy', activeTab() === 'admin');
       $('aNotice').hidden = true;
       try{
-        adminData = await serverGet('/api/admin/users');
+        const [users, money] = await Promise.all([serverGet('/api/admin/users'), serverGet('/api/admin/money')]);
+        adminData = { ...users, money };
         renderAdmin();
       }catch(e){
         $('aNoticeText').textContent = 'Сервер бота не ответил. Проверьте интернет и повторите.';
@@ -1869,11 +2036,63 @@
       );
       $('aEmpty').hidden = users.length > 0;
       $('aUsers').replaceChildren(...users.map(userCard));
+      renderMoney(adminData.money);
+    }
+    function renderMoney(m){
+      const tile = (label, value) => { const d = document.createElement('div'); d.className = 'tile'; d.append(Object.assign(document.createElement('span'), { textContent:label }), Object.assign(document.createElement('b'), { textContent:value })); return d; };
+      $('mStats').replaceChildren(
+        tile('Выручка за 7 дней', m.revenue7 + ' ⭐'),
+        tile('За 30 дней', m.revenue30 + ' ⭐'),
+        tile('Активных подписок', String(m.activeSubs) + (m.canceledSubs ? ' · отменено ' + m.canceledSubs : '')),
+        tile('Пробных сейчас', String(m.activeTrials)),
+        tile('Пробный → оплата', m.trials ? Math.round(m.trialsPaid / m.trials * 100) + ' % (' + m.trialsPaid + ' из ' + m.trials + ')' : '—'),
+        tile('Баланс бота', m.balance === null ? '—' : m.balance + ' ⭐')
+      );
+      if(document.activeElement !== $('planPrice')) $('planPrice').value = m.plan.price;
+      if(document.activeElement !== $('planTrial')) $('planTrial').value = m.plan.trial_days;
+      $('mPaysTitle').hidden = !m.recent.length;
+      $('mPays').replaceChildren(...m.recent.map(payRow));
+    }
+    function payRow(p){
+      const row = document.createElement('div'); row.className = 'pay-row';
+      const info = document.createElement('div');
+      const amount = document.createElement(p.refunded ? 's' : 'b'); amount.textContent = p.amount + ' ⭐';
+      info.append(amount, ' ', userName(p) + (p.username ? ' @' + p.username : ''),
+        Object.assign(document.createElement('small'), { textContent:new Date(p.date * 1000).toLocaleString('ru-RU', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) + (p.recurring && !p.first_recurring ? ' · продление' : '') + (p.refunded ? ' · возвращено' : '') }));
+      row.append(info);
+      if(!p.refunded){
+        const btn = Object.assign(document.createElement('button'), { className:'btn small', textContent:'Вернуть' });
+        let armed = null;
+        btn.addEventListener('click', async () => {
+          if(!armed){ btn.textContent = 'Точно вернуть?'; armed = setTimeout(() => { armed = null; btn.textContent = 'Вернуть'; }, 3000); return; }
+          clearTimeout(armed); armed = null; btn.disabled = true;
+          try{ await serverCall('/api/admin/refund', { charge:p.charge_id }); toast('Звёзды возвращены'); loadAdmin(); }
+          catch(e){ toast(e.message); btn.disabled = false; btn.textContent = 'Вернуть'; }
+        });
+        row.append(btn);
+      }
+      return row;
+    }
+    $('planForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      $('planError').hidden = true;
+      try{
+        await serverCall('/api/admin/plan', { price:Number($('planPrice').value), trial_days:Number($('planTrial').value) });
+        toast('Тариф сохранён'); loadAdmin();
+      }catch(err){ $('planError').textContent = err.message; $('planError').hidden = false; }
+    });
+    function accessText(u){
+      const t = Date.now() / 1000;
+      if(String(u.id) === String(tg() && tg().initDataUnsafe && tg().initDataUnsafe.user && tg().initDataUnsafe.user.id)) return 'Это вы — у вас всё открыто';
+      if(!u.expires_at || u.expires_at <= t) return u.trial_used ? 'Бесплатный · пробный использован' : 'Бесплатный';
+      const kind = u.source === 'stars' ? 'Подписка' + (u.canceled ? ' (отменена)' : '') : u.source === 'trial' ? 'Пробный период' : 'Выдано вами';
+      return kind + ' до ' + dateRu(u.expires_at) + (u.paid ? ' · оплатил ' + u.paid + ' ⭐' : '');
     }
     function userCard(u){
       const card = document.createElement('article'); card.className = 'card trade-row u-row'; card.tabIndex = 0; card.setAttribute('role', 'button');
       const head = document.createElement('div'); head.className = 'tr-head';
       const name = document.createElement('b'); name.textContent = userName(u) + (u.username ? ' @' + u.username : '');
+      if(u.expires_at && u.expires_at > Date.now() / 1000) name.append(Object.assign(document.createElement('span'), { className:'badge-pro', textContent:u.source === 'trial' ? 'пробный' : u.source === 'stars' ? '⭐ ' + u.paid : 'выдано' }));
       if(u.blocked) name.append(Object.assign(document.createElement('span'), { className:'u-badge off', textContent:'заблокировал' }));
       else if(Date.now() / 1000 - u.first_seen < 7 * 86400) name.append(Object.assign(document.createElement('span'), { className:'u-badge', textContent:'новый' }));
       head.append(name, Object.assign(document.createElement('span'), { textContent:seenAgo(u.last_seen) }));
@@ -1890,6 +2109,11 @@
       $('uMeta').textContent = [u.username ? '@' + u.username : null, 'id ' + u.id, u.language ? 'язык ' + u.language : null, u.is_premium ? 'Premium' : null, 'впервые ' + fmt(u.first_seen)].filter(Boolean).join(' · ');
       $('uLink').href = u.username ? 'https://t.me/' + u.username : 'tg://user?id=' + u.id;
       $('uLink').hidden = !u.username; // a profile without a username can't be opened by link
+      userOpen = u;
+      $('uAccess').textContent = accessText(u);
+      $('uCancel').hidden = !(u.sub_charge_id && !u.canceled && u.expires_at > Date.now() / 1000);
+      $('uRevoke').hidden = !(u.expires_at > Date.now() / 1000);
+      $('uAccError').hidden = true;
       $('uMsgs').replaceChildren(Object.assign(document.createElement('p'), { className:'hint', textContent:'Загружаю…' }));
       openLayer($('userSheet'));
       try{
@@ -1903,6 +2127,20 @@
         $('uMsgs').replaceChildren(Object.assign(document.createElement('p'), { className:'hint', textContent:'Не удалось загрузить сообщения.' }));
       }
     }
+    let userOpen = null;
+    async function accessAction(path, body, done){
+      $('uAccError').hidden = true;
+      try{
+        await serverCall(path, { user:userOpen.id, ...body });
+        toast(done);
+        await loadAdmin();
+        const fresh = adminData.users.find(x => x.id === userOpen.id);
+        if(fresh){ userOpen = fresh; $('uAccess').textContent = accessText(fresh); $('uCancel').hidden = !(fresh.sub_charge_id && !fresh.canceled && fresh.expires_at > Date.now() / 1000); $('uRevoke').hidden = !(fresh.expires_at > Date.now() / 1000); }
+      }catch(e){ $('uAccError').textContent = e.message; $('uAccError').hidden = false; }
+    }
+    $('uGrant').addEventListener('click', () => accessAction('/api/admin/grant', { days:Number($('uDays').value) }, 'Доступ выдан, человеку пришло сообщение'));
+    $('uRevoke').addEventListener('click', () => accessAction('/api/admin/revoke', {}, 'Доступ закрыт'));
+    $('uCancel').addEventListener('click', () => accessAction('/api/admin/cancel', {}, 'Подписка отменена, доступ — до конца оплаченного срока'));
     $('aRetry').addEventListener('click', loadAdmin);
     $('uLink').addEventListener('click', e => { if(inTelegram()){ e.preventDefault(); tg().openTelegramLink($('uLink').href); } });
 
@@ -1913,6 +2151,8 @@
       document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
       $('btnRefresh').classList.toggle('busy', busy[busyKey(tab)]);
       window.scrollTo(0, 0);
+      document.body.toggleAttribute('data-locked', locked(tab));
+      if(locked(tab)){ renderPaywall(); return; }
       if(tab === 'journal'){ renderJournal(); syncJournal(); }
       if(tab === 'admin') loadAdmin();
       if(tab !== 'news' && tab !== 'admin' && (!trade || trade.tf !== $('tfSelect').value || Date.now() - trade.at > 60000)) loadTrade();
@@ -1921,21 +2161,23 @@
     $('tfSelect').addEventListener('change', e => { store.set(LS_TF, e.target.value); loadTrade(); });
     $('tradeRetry').addEventListener('click', loadTrade);
     // Prices refresh every minute while the tab is on screen
-    setInterval(() => { if(!['news','admin'].includes(activeTab()) && !document.hidden && !busy.trade) loadTrade(); }, 60000);
+    setInterval(() => { if(!['news','admin'].includes(activeTab()) && !locked(activeTab()) && !document.hidden && !busy.trade) loadTrade(); }, 60000);
 
     if(tg()) initTelegram(); else $('tgSdk').addEventListener('load', initTelegram);
     $('sourceSelect').addEventListener('change', e => selectSource(e.target.value));
-    $('btnRefresh').addEventListener('click', () => activeTab() === 'news' ? load() : activeTab() === 'admin' ? loadAdmin() : loadTrade());
+    $('btnRefresh').addEventListener('click', () => activeTab() === 'news' ? load() : activeTab() === 'admin' ? loadAdmin() : locked(activeTab()) ? checkAccess() : loadTrade());
     $('noticeRetry').addEventListener('click', () => load());
     $('btnLoadMore').addEventListener('click', () => { const [first] = renderMore(); if(first) first.querySelector('.ttl').focus({ preventScroll:true }); });
     store.del('tg_minapp_last_v1'); // pre-v2 cache: one list shared by all sources
     if(TIMEFRAMES[store.get(LS_TF)]) $('tfSelect').value = store.get(LS_TF);
-    selectSource(store.get(LS_SRC));
+    document.body.toggleAttribute('data-pro', isPro());
+    renderPaywall();
+    selectSource(isPro() ? store.get(LS_SRC) : 'nytimes');
     // Where to open: a bot button passes ?tab=…, a t.me/…?startapp=… link passes the start parameter.
     // news | trade | journal | coin_ETH | calc (BTC) | calc_SOL
     // Telegram's WebView can keep an old copy of this page for hours. Compare with the live file
     // and reload once with a fresh URL when a newer build is out.
-    const BUILD = '2026-12-26-admin2';
+    const BUILD = '2026-12-26-stars1';
     (async () => {
       try{
         const res = await fetch(location.pathname + '?build-check=' + Date.now(), { cache:'no-store' });

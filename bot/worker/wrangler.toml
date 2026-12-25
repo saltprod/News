@@ -1,0 +1,17 @@
+# Server for @Cryptotradr_bot: stores who writes to the bot and serves the admin panel.
+# Secrets (not in this file): BOT_TOKEN, ADMIN_ID, WEBHOOK_SECRET — set with `wrangler secret put`.
+name = "cryptotradr-bot"
+main = "src/index.js"
+compatibility_date = "2026-05-01"
+workers_dev = true
+
+[vars]
+APP_URL = "https://saltprod.github.io/News/"
+ALLOWED_ORIGINS = "https://saltprod.github.io"
+TG_API = "https://api.telegram.org"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cryptotradr-bot"
+database_id = "00000000-0000-0000-0000-000000000000" # set after `wrangler d1 create`
+migrations_dir = "migrations"

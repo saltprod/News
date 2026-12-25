@@ -50,6 +50,15 @@
     main{padding-top:12px;padding-bottom:calc(80px + var(--safe-bottom))}
     body:not([data-tab=trade]) .trade-only, body:not([data-tab=journal]) .journal-only, body[data-tab=trade] .news-only, body[data-tab=journal] .news-only{display:none !important}
     body[data-tab=journal] .not-journal{display:none !important}
+    body:not([data-tab=admin]) .admin-only, body[data-tab=admin] .news-only, body[data-tab=admin] .not-journal{display:none !important}
+    .u-row .tr-line.u-last{overflow:hidden;color:var(--text);text-overflow:ellipsis;white-space:nowrap}
+    .u-row{cursor:pointer;padding-bottom:12px}
+    .u-badge{margin-left:6px;padding:1px 7px;border-radius:999px;background:rgba(31,111,224,.28);color:#cfe0ff;font-size:12px;font-weight:600}
+    .u-badge.off{background:var(--raised);color:var(--muted)}
+    .msg{padding:10px 0;border-bottom:1px solid var(--line)}
+    .msg:last-child{border-bottom:0}
+    .msg time{display:block;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+    .msg p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
     .big-title{margin:0;font-size:19px;font-weight:650;line-height:32px}
 
     /* Bottom tabs */
@@ -213,6 +222,10 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </div>
         </div>
+        <div class="heading admin-only">
+          <h1>Только для вас</h1>
+          <p class="big-title">Пользователи бота</p>
+        </div>
         <div class="heading journal-only">
           <h1>Торговля</h1>
           <p class="big-title">Дневник сделок</p>
@@ -257,6 +270,14 @@
       <p id="jStorage" class="hint" role="status"></p>
     </main>
 
+    <main class="wrap admin-only">
+      <div id="aStats" class="stat-tiles"></div>
+      <div id="aNotice" class="notice" hidden><span id="aNoticeText"></span><button id="aRetry" class="btn small">Повторить</button></div>
+      <div id="aEmpty" class="empty" hidden><strong>Пока никого</strong><p>Здесь появятся люди, которые пишут боту или открывают приложение.</p></div>
+      <div id="aUsers" class="news-list" aria-live="polite"></div>
+      <p class="hint">Новые люди приходят вам уведомлением от бота. Видно только вам: сервер проверяет подпись Telegram.</p>
+    </main>
+
     <nav class="tabs" role="tablist" aria-label="Разделы">
       <button class="tab" role="tab" data-tab="news" aria-selected="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
@@ -269,6 +290,10 @@
       <button class="tab" role="tab" data-tab="journal" aria-selected="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6z"/><path d="M6 3a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2"/><path d="M10 8h5M10 12h5"/></svg>
         Дневник
+      </button>
+      <button class="tab" role="tab" data-tab="admin" aria-selected="false" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/><circle cx="12" cy="10" r="2.5"/><path d="M8.5 16a4 4 0 0 1 7 0"/></svg>
+        Админ
       </button>
     </nav>
   </div>
@@ -373,6 +398,18 @@
     </div>
   </div>
 
+  <div id="userSheet" class="backdrop" hidden>
+    <div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="uTitle" tabindex="-1">
+      <div class="sheet-head"><h2 id="uTitle"></h2><button class="icon-btn" data-close aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <div class="sheet-body">
+        <p id="uMeta" class="hint"></p>
+        <h3 class="section">Сообщения боту</h3>
+        <div id="uMsgs" aria-live="polite"></div>
+      </div>
+      <div class="sheet-foot"><a id="uLink" class="btn" target="_blank" rel="noopener noreferrer">Открыть профиль в Telegram</a></div>
+    </div>
+  </div>
+
   <div id="addSheet" class="backdrop" hidden>
     <div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="addTitle" tabindex="-1">
       <div class="sheet-head"><h2 id="addTitle">Новая сделка</h2><button class="icon-btn" data-close aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -435,8 +472,8 @@
     'use strict';
     const $ = id => document.getElementById(id);
     const activeTab = () => ['trade','journal'].includes(document.body.dataset.tab) ? document.body.dataset.tab : 'news';
-    const busy = { news:false, trade:false };
-    const busyKey = tab => tab === 'news' ? 'news' : 'trade'; // the journal shows market prices too
+    const busy = { news:false, trade:false, admin:false };
+    const busyKey = tab => tab === 'news' || tab === 'admin' ? tab : 'trade'; // the journal shows market prices too
     function setBusy(tab, on){ busy[tab] = on; $('btnRefresh').classList.toggle('busy', busy[busyKey(activeTab())]); }
     const tg = () => window.Telegram && window.Telegram.WebApp;
     // Outside Telegram the SDK still defines WebApp, but reports platform "unknown".
@@ -1089,6 +1126,7 @@
         const name = user && (user.first_name || user.username);
         if(name) $('appTitle').textContent = 'Моя лента · ' + name;
         syncJournal(true);
+        checkAdmin();
       }catch(e){ console.warn('Telegram init', e); }
     }
     // target=_blank is unreliable inside Telegram's WebView
@@ -1777,6 +1815,97 @@
       toast('Сделка добавлена');
     });
 
+    /* ---------- Admin: who uses the bot (only the bot's owner sees this) ---------- */
+    // The bot's server. It checks Telegram's signature on initData, so the admin tab can't be faked.
+    const BOT_SERVER = '';
+    let isAdmin = false, wantAdmin = false, adminData = null;
+    async function serverGet(path){
+      const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 12000);
+      try{
+        const res = await fetch(BOT_SERVER + path, { headers:{ Authorization:'tma ' + tg().initData }, signal:ctrl.signal });
+        if(!res.ok) throw new Error('HTTP ' + res.status);
+        return await res.json();
+      }finally{ clearTimeout(timer); }
+    }
+    async function checkAdmin(){
+      if(!BOT_SERVER || !tg() || !tg().initData) return;
+      try{
+        const me = await serverGet('/api/me'); // also counts this visit
+        isAdmin = !!me.admin;
+        document.querySelector('.tab[data-tab=admin]').hidden = !isAdmin;
+        if(isAdmin && wantAdmin) setTab('admin');
+      }catch(e){ console.warn('bot server', e); }
+    }
+    const seenAgo = sec => {
+      const m = Math.floor((Date.now() / 1000 - sec) / 60);
+      if(m < 1) return 'только что';
+      if(m < 60) return m + ' мин назад';
+      if(m < 1440) return Math.floor(m / 60) + ' ч назад';
+      if(m < 2880) return 'вчера';
+      return new Date(sec * 1000).toLocaleDateString('ru-RU', { day:'numeric', month:'short' });
+    };
+    const userName = u => [u.first_name, u.last_name].filter(Boolean).join(' ') || 'Без имени';
+    const plural = (n, one, few, many) => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? few : many);
+    async function loadAdmin(){
+      if(!isAdmin || busy.admin) return;
+      busy.admin = true; $('btnRefresh').classList.toggle('busy', activeTab() === 'admin');
+      $('aNotice').hidden = true;
+      try{
+        adminData = await serverGet('/api/admin/users');
+        renderAdmin();
+      }catch(e){
+        $('aNoticeText').textContent = 'Сервер бота не ответил. Проверьте интернет и повторите.';
+        $('aNotice').hidden = false;
+      }finally{ busy.admin = false; $('btnRefresh').classList.remove('busy'); }
+    }
+    function renderAdmin(){
+      const { totals, users } = adminData;
+      const tile = (label, value) => { const d = document.createElement('div'); d.className = 'tile'; d.append(Object.assign(document.createElement('span'), { textContent:label }), Object.assign(document.createElement('b'), { textContent:value })); return d; };
+      $('aStats').replaceChildren(
+        tile('Всего людей', String(totals.users || 0)),
+        tile('Активны за 7 дней', String(totals.active7 || 0)),
+        tile('Новые за 7 дней', String(totals.new7 || 0)),
+        tile('Сообщений боту', String(totals.messages || 0))
+      );
+      $('aEmpty').hidden = users.length > 0;
+      $('aUsers').replaceChildren(...users.map(userCard));
+    }
+    function userCard(u){
+      const card = document.createElement('article'); card.className = 'card trade-row u-row'; card.tabIndex = 0; card.setAttribute('role', 'button');
+      const head = document.createElement('div'); head.className = 'tr-head';
+      const name = document.createElement('b'); name.textContent = userName(u) + (u.username ? ' @' + u.username : '');
+      if(u.blocked) name.append(Object.assign(document.createElement('span'), { className:'u-badge off', textContent:'заблокировал' }));
+      else if(Date.now() / 1000 - u.first_seen < 7 * 86400) name.append(Object.assign(document.createElement('span'), { className:'u-badge', textContent:'новый' }));
+      head.append(name, Object.assign(document.createElement('span'), { textContent:seenAgo(u.last_seen) }));
+      card.append(head, Object.assign(document.createElement('div'), { className:'tr-line', textContent:plural(u.messages, 'сообщение', 'сообщения', 'сообщений') + ' · ' + plural(u.opens, 'открытие', 'открытия', 'открытий') + ' приложения' }));
+      if(u.last_text) card.append(Object.assign(document.createElement('div'), { className:'tr-line u-last', textContent:'«' + u.last_text + '»' }));
+      const open = () => openUser(u);
+      card.addEventListener('click', open);
+      card.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); open(); } });
+      return card;
+    }
+    async function openUser(u){
+      $('uTitle').textContent = userName(u);
+      const fmt = sec => new Date(sec * 1000).toLocaleString('ru-RU', { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
+      $('uMeta').textContent = [u.username ? '@' + u.username : null, 'id ' + u.id, u.language ? 'язык ' + u.language : null, u.is_premium ? 'Premium' : null, 'впервые ' + fmt(u.first_seen)].filter(Boolean).join(' · ');
+      $('uLink').href = u.username ? 'https://t.me/' + u.username : 'tg://user?id=' + u.id;
+      $('uLink').hidden = !u.username; // a profile without a username can't be opened by link
+      $('uMsgs').replaceChildren(Object.assign(document.createElement('p'), { className:'hint', textContent:'Загружаю…' }));
+      openLayer($('userSheet'));
+      try{
+        const { messages } = await serverGet('/api/admin/messages?user=' + u.id);
+        $('uMsgs').replaceChildren(...(messages.length ? messages.map(m => {
+          const d = document.createElement('div'); d.className = 'msg';
+          d.append(Object.assign(document.createElement('time'), { textContent:fmt(m.date) }), Object.assign(document.createElement('p'), { textContent:m.text }));
+          return d;
+        }) : [Object.assign(document.createElement('p'), { className:'hint', textContent:'Боту не писал — только открывал приложение.' })]));
+      }catch(e){
+        $('uMsgs').replaceChildren(Object.assign(document.createElement('p'), { className:'hint', textContent:'Не удалось загрузить сообщения.' }));
+      }
+    }
+    $('aRetry').addEventListener('click', loadAdmin);
+    $('uLink').addEventListener('click', e => { if(inTelegram()){ e.preventDefault(); tg().openTelegramLink($('uLink').href); } });
+
     /* ---------- Tabs ---------- */
     function setTab(tab){
       document.body.dataset.tab = tab;
@@ -1785,17 +1914,18 @@
       $('btnRefresh').classList.toggle('busy', busy[busyKey(tab)]);
       window.scrollTo(0, 0);
       if(tab === 'journal'){ renderJournal(); syncJournal(); }
-      if(tab !== 'news' && (!trade || trade.tf !== $('tfSelect').value || Date.now() - trade.at > 60000)) loadTrade();
+      if(tab === 'admin') loadAdmin();
+      if(tab !== 'news' && tab !== 'admin' && (!trade || trade.tf !== $('tfSelect').value || Date.now() - trade.at > 60000)) loadTrade();
     }
     document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
     $('tfSelect').addEventListener('change', e => { store.set(LS_TF, e.target.value); loadTrade(); });
     $('tradeRetry').addEventListener('click', loadTrade);
     // Prices refresh every minute while the tab is on screen
-    setInterval(() => { if(activeTab() !== 'news' && !document.hidden && !busy.trade) loadTrade(); }, 60000);
+    setInterval(() => { if(!['news','admin'].includes(activeTab()) && !document.hidden && !busy.trade) loadTrade(); }, 60000);
 
     if(tg()) initTelegram(); else $('tgSdk').addEventListener('load', initTelegram);
     $('sourceSelect').addEventListener('change', e => selectSource(e.target.value));
-    $('btnRefresh').addEventListener('click', () => activeTab() === 'news' ? load() : loadTrade());
+    $('btnRefresh').addEventListener('click', () => activeTab() === 'news' ? load() : activeTab() === 'admin' ? loadAdmin() : loadTrade());
     $('noticeRetry').addEventListener('click', () => load());
     $('btnLoadMore').addEventListener('click', () => { const [first] = renderMore(); if(first) first.querySelector('.ttl').focus({ preventScroll:true }); });
     store.del('tg_minapp_last_v1'); // pre-v2 cache: one list shared by all sources
@@ -1808,11 +1938,12 @@
       const raw = (tg() && tg().initDataUnsafe && tg().initDataUnsafe.start_param)
         || new URLSearchParams(location.hash.slice(1)).get('tgWebAppStartParam')
         || new URLSearchParams(location.search).get('tab') || '';
-      const m = String(raw).match(/^(news|trade|journal|calc|coin)(?:[_-]([a-z]{2,6}))?$/i);
+      const m = String(raw).match(/^(news|trade|journal|calc|coin|admin)(?:[_-]([a-z]{2,6}))?$/i);
       return m ? { kind:m[1].toLowerCase(), sym:(m[2] || 'BTC').toUpperCase() } : null;
     }
     const target = launchTarget();
-    if(target && (target.kind === 'calc' || target.kind === 'coin')){
+    if(target && target.kind === 'admin'){ wantAdmin = true; setTab('news'); }
+    else if(target && (target.kind === 'calc' || target.kind === 'coin')){
       pendingCoin = { sym:target.sym, calc:target.kind === 'calc' };
       trade = null; // make setTab fetch prices, then pendingCoin opens
       setTab('trade');

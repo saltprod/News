@@ -14,3 +14,8 @@ Thumbs.db
 # bot setup: your chat id, found by bot/setup.py
 bot/.chat_id
 __pycache__/
+
+# bot server: local secrets and state
+bot/worker/.dev.vars
+bot/worker/.wrangler/
+node_modules/

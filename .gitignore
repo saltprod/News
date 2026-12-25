@@ -10,3 +10,7 @@ dist/
 # OS files
 Thumbs.db
 .DS_Store
+
+# bot setup: your chat id, found by bot/setup.py
+bot/.chat_id
+__pycache__/

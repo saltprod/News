@@ -254,7 +254,7 @@
       <div id="jOpen" class="news-list"></div>
       <h2 class="section" id="jClosedTitle">Закрытые</h2>
       <div id="jClosed" class="news-list"></div>
-      <p class="hint">Дневник хранится только на этом устройстве и никуда не отправляется.</p>
+      <p id="jStorage" class="hint" role="status"></p>
     </main>
 
     <nav class="tabs" role="tablist" aria-label="Разделы">
@@ -424,7 +424,7 @@
           <p class="hint">Копии лент для чтения, когда источник не отвечает.</p>
           <button id="clearCache" class="btn">Очистить</button>
         </div>
-        <p class="hint">Версия от 26 декабря 2026 (сигналы, калькулятор, дневник). Если видите старую — закройте приложение и откройте снова.</p>
+        <p class="hint">Версия от 26 декабря 2026 (дневник в облаке Telegram). Если видите старую — закройте приложение и откройте снова.</p>
       </div>
     </div>
   </div>
@@ -1088,6 +1088,7 @@
         const user = wa.initDataUnsafe && wa.initDataUnsafe.user;
         const name = user && (user.first_name || user.username);
         if(name) $('appTitle').textContent = 'Моя лента · ' + name;
+        syncJournal(true);
       }catch(e){ console.warn('Telegram init', e); }
     }
     // target=_blank is unreliable inside Telegram's WebView
@@ -1260,6 +1261,13 @@
         if(coins.length < COINS.length){ $('tradeNoticeText').textContent = 'Не все монеты загрузились.'; $('tradeNotice').hidden = false; }
         if(coinView && $('coinSheet').hidden === false) renderCoinSheet(false);
         if(activeTab() === 'journal') renderJournal();
+        if(pendingCoin && activeTab() === 'trade'){
+          const pc = pendingCoin; pendingCoin = null;
+          if(coins.some(c => c.sym === pc.sym)){
+            openCoin(pc.sym);
+            if(pc.calc) $('calc').scrollIntoView({ block:'start' });
+          }
+        }
       }catch(e){
         if(seq !== tradeSeq) return;
         console.error('trade', e);
@@ -1525,7 +1533,7 @@
       const out = $('cOut'), warn = $('cWarn');
       warn.replaceChildren();
       if(error){ out.hidden = true; calc.plan = null; drawChart(c); return; }
-      store.set(LS_CALC, JSON.stringify({ deposit, risk }));
+      if(store.get(LS_CALC) !== JSON.stringify({ deposit, risk })) saveCalcSettings(JSON.stringify({ deposit, risk }));
       const riskUsd = deposit * risk / 100, dist = Math.abs(plan.entry - plan.stop);
       const size = riskUsd / dist, notional = size * plan.entry, leverage = notional / deposit;
       const hasTarget = Number.isFinite(plan.target), rr = hasTarget ? Math.abs(plan.target - plan.entry) / dist : null;
@@ -1561,10 +1569,101 @@
     function readJournal(){ try{ const j = JSON.parse(store.get(LS_JOURNAL)); return Array.isArray(j) ? j : []; }catch(e){ return []; } }
     function writeJournal(list){ store.set(LS_JOURNAL, JSON.stringify(list)); if(activeTab() === 'journal') renderJournal(); }
     function addTrade(t){
-      const clean = { id:Date.now().toString(36) + Math.random().toString(36).slice(2, 6), sym:t.sym, side:t.side, entry:t.entry, stop:t.stop,
-        target:Number.isFinite(t.target) ? t.target : null, size:t.size, openedAt:Date.now(), signal:t.signal || '', tf:t.tf || '', exit:null, closedAt:null };
+      const now = Date.now();
+      const clean = { id:now.toString(36) + Math.random().toString(36).slice(2, 6), sym:t.sym, side:t.side, entry:t.entry, stop:t.stop,
+        target:Number.isFinite(t.target) ? t.target : null, size:t.size, openedAt:now, signal:t.signal || '', tf:t.tf || '', exit:null, closedAt:null, updatedAt:now };
       writeJournal([clean, ...readJournal()]);
+      cloudSave(clean);
     }
+
+    /* ---------- Journal sync through Telegram's cloud ----------
+       Each trade is its own key "j_<id>" (a value holds at most 4096 characters, a user up to
+       1024 keys). The newer updatedAt wins. "synced" marks a trade the cloud has seen: if such a
+       trade is missing there, another device deleted it. Deletions made offline wait in LS_JDEL. */
+    const LS_JDEL = 'tg_minapp_journal_deleted_v1';
+    const cloudAvailable = () => inTelegram() && tg().isVersionAtLeast('6.9') && !!tg().CloudStorage;
+    function cloudCall(method, ...args){
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('cloud timeout')), 8000);
+        try{ tg().CloudStorage[method](...args, (err, value) => { clearTimeout(timer); err ? reject(new Error(String(err))) : resolve(value); }); }
+        catch(e){ clearTimeout(timer); reject(e); }
+      });
+    }
+    const toCloud = t => JSON.stringify({ ...t, synced:undefined });
+    let cloudState = 'local'; // local | syncing | ok | error
+    function setCloudState(state){
+      cloudState = state;
+      $('jStorage').textContent = {
+        local: 'Дневник хранится только на этом устройстве. Откройте приложение в Telegram — тогда он будет виден на всех ваших устройствах.',
+        syncing: 'Синхронизируем с облаком Telegram…',
+        ok: 'Дневник хранится в облаке Telegram и виден на всех ваших устройствах.',
+        error: 'Облако Telegram сейчас недоступно. Записи сохранены на этом устройстве и отправятся позже.'
+      }[state];
+    }
+    function markSynced(id, updatedAt){
+      store.set(LS_JOURNAL, JSON.stringify(readJournal().map(t => t.id === id && t.updatedAt === updatedAt ? { ...t, synced:true } : t)));
+    }
+    function cloudSave(t){
+      if(!cloudAvailable()) return;
+      cloudCall('setItem', 'j_' + t.id, toCloud(t)).then(() => markSynced(t.id, t.updatedAt), e => { console.warn('cloud save', e); setCloudState('error'); });
+    }
+    const pendingDeletes = () => { try{ return JSON.parse(store.get(LS_JDEL)) || []; }catch(e){ return []; } };
+    function cloudDelete(id){
+      if(!cloudAvailable()) return;
+      store.set(LS_JDEL, JSON.stringify([...new Set([...pendingDeletes(), id])]));
+      cloudCall('removeItem', 'j_' + id).then(() => store.set(LS_JDEL, JSON.stringify(pendingDeletes().filter(x => x !== id))), e => { console.warn('cloud delete', e); setCloudState('error'); });
+    }
+    let lastSync = 0, syncing = null;
+    function syncJournal(force){
+      if(!cloudAvailable()){ setCloudState('local'); return Promise.resolve(); }
+      if(syncing) return syncing;
+      if(!force && Date.now() - lastSync < 30000) return Promise.resolve();
+      setCloudState('syncing');
+      syncing = (async () => {
+        try{
+          const dels = pendingDeletes();
+          if(dels.length){ await cloudCall('removeItems', dels.map(id => 'j_' + id)); store.del(LS_JDEL); }
+          const keys = (await cloudCall('getKeys')) || [];
+          const jkeys = keys.filter(k => k.startsWith('j_'));
+          const values = {};
+          for(let i = 0; i < jkeys.length; i += 100) Object.assign(values, await cloudCall('getItems', jkeys.slice(i, i + 100)));
+          const remote = new Map();
+          for(const k of jkeys){ try{ const t = JSON.parse(values[k]); if(t && t.id) remote.set(t.id, { ...t, synced:true }); }catch(e){} }
+          const local = new Map(readJournal().map(t => [t.id, t]));
+          const merged = [], uploads = [];
+          for(const id of new Set([...remote.keys(), ...local.keys()])){
+            const r = remote.get(id), l = local.get(id);
+            if(r && (!l || (r.updatedAt || 0) >= (l.updatedAt || 0))) merged.push(r);
+            else if(l && !(l.synced && !r)){ merged.push(l); uploads.push(l); } // a synced trade missing remotely was deleted elsewhere
+          }
+          merged.sort((a, b) => b.openedAt - a.openedAt);
+          writeJournal(merged);
+          await Promise.all(uploads.map(t => cloudCall('setItem', 'j_' + t.id, toCloud(t)).then(() => markSynced(t.id, t.updatedAt))));
+          // Calculator settings: the cloud copy wins, otherwise this device's goes up
+          const remoteCalc = keys.includes('calc') ? await cloudCall('getItem', 'calc') : null;
+          if(remoteCalc && remoteCalc !== store.get(LS_CALC)){
+            store.set(LS_CALC, remoteCalc);
+            if(calc && !$('coinSheet').hidden){ // the calculator opened before the cloud answered
+              try{ const v = JSON.parse(remoteCalc); $('cDeposit').value = toInput(v.deposit); $('cRisk').value = toInput(v.risk); updateCalc(); }catch(e){}
+            }
+          }
+          else if(store.get(LS_CALC)) await cloudCall('setItem', 'calc', store.get(LS_CALC));
+          lastSync = Date.now();
+          setCloudState('ok');
+          if(activeTab() === 'journal') renderJournal();
+        }catch(e){ console.warn('cloud sync', e); setCloudState('error'); }
+        finally{ syncing = null; }
+      })();
+      return syncing;
+    }
+    let calcSaveTimer;
+    function saveCalcSettings(value){
+      store.set(LS_CALC, value);
+      if(!cloudAvailable()) return;
+      clearTimeout(calcSaveTimer);
+      calcSaveTimer = setTimeout(() => cloudCall('setItem', 'calc', value).catch(e => console.warn('cloud calc', e)), 1500);
+    }
+    document.addEventListener('visibilitychange', () => { if(!document.hidden && activeTab() === 'journal') syncJournal(); });
     const pnlOf = (t, exit) => (exit - t.entry) * t.size * (t.side === 'long' ? 1 : -1);
     const riskOf = t => Math.abs(t.entry - t.stop) * t.size;
     const priceOf = sym => { const c = trade && trade.coins.find(x => x.sym === sym); return c ? c.price : null; };
@@ -1610,6 +1709,7 @@
         if(!armed){ del.textContent = 'Точно удалить?'; armed = setTimeout(() => { armed = null; del.textContent = 'Удалить'; }, 3000); return; }
         clearTimeout(armed);
         writeJournal(readJournal().filter(x => x.id !== t.id));
+        cloudDelete(t.id);
         toast('Сделка удалена');
       });
       row.append(del);
@@ -1650,7 +1750,9 @@
       const exit = num($('closeExit').value);
       if(!(exit > 0)){ updateClose(); $('closeExit').focus(); return; }
       const pnl = pnlOf(closing, exit);
-      writeJournal(readJournal().map(t => t.id === closing.id ? { ...t, exit, closedAt:Date.now() } : t));
+      const closed = { ...closing, exit, closedAt:Date.now(), updatedAt:Date.now(), synced:false };
+      writeJournal(readJournal().map(t => t.id === closing.id ? closed : t));
+      cloudSave(closed);
       closeLayer();
       toast('Сделка закрыта: ' + fmtUsd(pnl, true));
     });
@@ -1682,7 +1784,7 @@
       document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
       $('btnRefresh').classList.toggle('busy', busy[busyKey(tab)]);
       window.scrollTo(0, 0);
-      if(tab === 'journal') renderJournal();
+      if(tab === 'journal'){ renderJournal(); syncJournal(); }
       if(tab !== 'news' && (!trade || trade.tf !== $('tfSelect').value || Date.now() - trade.at > 60000)) loadTrade();
     }
     document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
@@ -1699,7 +1801,24 @@
     store.del('tg_minapp_last_v1'); // pre-v2 cache: one list shared by all sources
     if(TIMEFRAMES[store.get(LS_TF)]) $('tfSelect').value = store.get(LS_TF);
     selectSource(store.get(LS_SRC));
-    setTab(['trade','journal'].includes(store.get(LS_TAB)) ? store.get(LS_TAB) : 'news');
+    // Where to open: a bot button passes ?tab=…, a t.me/…?startapp=… link passes the start parameter.
+    // news | trade | journal | coin_ETH | calc (BTC) | calc_SOL
+    let pendingCoin = null;
+    function launchTarget(){
+      const raw = (tg() && tg().initDataUnsafe && tg().initDataUnsafe.start_param)
+        || new URLSearchParams(location.hash.slice(1)).get('tgWebAppStartParam')
+        || new URLSearchParams(location.search).get('tab') || '';
+      const m = String(raw).match(/^(news|trade|journal|calc|coin)(?:[_-]([a-z]{2,6}))?$/i);
+      return m ? { kind:m[1].toLowerCase(), sym:(m[2] || 'BTC').toUpperCase() } : null;
+    }
+    const target = launchTarget();
+    if(target && (target.kind === 'calc' || target.kind === 'coin')){
+      pendingCoin = { sym:target.sym, calc:target.kind === 'calc' };
+      trade = null; // make setTab fetch prices, then pendingCoin opens
+      setTab('trade');
+    }
+    else setTab(target ? target.kind : ['trade','journal'].includes(store.get(LS_TAB)) ? store.get(LS_TAB) : 'news');
+    setCloudState(cloudAvailable() ? cloudState : 'local');
   </script>
 </body>
 </html>

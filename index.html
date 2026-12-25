@@ -40,6 +40,10 @@
     .icon-btn{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:10px;background:transparent;color:var(--muted)}
     .icon-btn svg{width:22px;height:22px}
     #btnSettings{margin-right:-11px}
+    .lang-btn{flex:none;height:44px;padding:0 4px;border:0;background:none}
+    .lang-btn span{display:block;min-width:52px;padding:5px 10px;border:1px solid var(--line);border-radius:999px;color:var(--text);font-size:13px;font-weight:600;line-height:18px;text-align:center}
+    @media (max-width:359px){ .lang-btn span{min-width:0;padding:5px 7px} .icon-btn{width:40px} }
+    .lang-btn[aria-pressed=true] span{border-color:transparent;background:rgba(31,111,224,.28);color:#cfe0ff}
     .busy svg{animation:spin 1s linear infinite}
     @keyframes spin{to{transform:rotate(360deg)}}
 
@@ -98,7 +102,8 @@
     }
 
     .group + .group{margin-top:20px;padding-top:20px;border-top:1px solid var(--line)}
-    .group label{display:block;font-weight:600}
+    fieldset.group{margin:0;padding:0;border:0;min-width:0}
+    .group label, .group legend{display:block;padding:0;font-weight:600}
     .group .hint{margin:2px 0 10px}
     /* 16px keeps iOS from zooming the page when a field gets focus */
     .field{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
@@ -106,7 +111,7 @@
     .field[aria-invalid=true]{border-color:var(--danger)}
     .error{margin:6px 0 0;color:var(--danger);font-size:13px}
     .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-    .group label.check{display:flex;margin-top:10px;line-height:1.35;align-items:center;gap:10px;min-height:44px;font-weight:400;cursor:pointer}
+    .group label.check{display:flex;margin-top:4px;line-height:1.35;align-items:center;gap:10px;min-height:44px;font-weight:400;cursor:pointer}
     .check input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--accent)}
 
     .toast{position:fixed;left:50%;bottom:calc(76px + var(--safe-bottom));z-index:30;width:max-content;max-width:calc(100% - 32px);transform:translateX(-50%);padding:10px 16px;border:1px solid var(--line);border-radius:10px;background:var(--raised);box-shadow:0 8px 24px rgba(0,0,0,.45);font-size:14px;text-align:center;pointer-events:none}
@@ -124,6 +129,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </div>
         </div>
+        <button id="btnLang" class="lang-btn" aria-pressed="true" title="Язык новостей"><span>Рус</span></button>
         <button id="btnRefresh" class="icon-btn" aria-label="Обновить ленту" title="Обновить">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/></svg>
         </button>
@@ -174,6 +180,12 @@
     <div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" tabindex="-1">
       <div class="sheet-head"><h2 id="settingsTitle">Настройки</h2><button class="icon-btn" data-close aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
       <div class="sheet-body">
+        <fieldset class="group" id="langGroup">
+          <legend>Язык новостей</legend>
+          <p class="hint">Заголовки и тексты на других языках будут переведены на русский.</p>
+          <label class="check"><input type="radio" name="lang" value="ru" /> Русский</label>
+          <label class="check"><input type="radio" name="lang" value="orig" /> Как в источнике</label>
+        </fieldset>
         <form id="feedForm" class="group" novalidate>
           <label for="inputFeed">Своя лента</label>
           <p class="hint" id="feedHint">Адрес RSS, Atom или JSON. Появится в списке источников.</p>
@@ -183,10 +195,9 @@
         </form>
         <form id="keyForm" class="group">
           <label for="inputApiKey">Ключ OpenAI для перевода</label>
-          <p class="hint">Необязательно. Хранится только на этом устройстве.</p>
+          <p class="hint">Необязательно: без ключа переводит Google Переводчик. С ключом тексты статей переводит OpenAI. Ключ хранится только на этом устройстве.</p>
           <input id="inputApiKey" class="field" type="password" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="sk-…" />
           <div class="row"><button class="btn">Сохранить ключ</button><button type="button" id="clearApiKey" class="btn">Удалить ключ</button></div>
-          <label class="check"><input type="checkbox" id="usePublicTranslate" /> Без ключа переводить бесплатно через MyMemory</label>
         </form>
         <div class="group">
           <strong>Сохранённые новости</strong>
@@ -216,13 +227,22 @@
     const LS_CUSTOM = 'tg_minapp_custom_v1';
     const LS_CACHE = 'tg_minapp_cache_v2'; // { [feedUrl]: { at, items } }
     const LS_KEY = 'OPENAI_API_KEY';
-    const LS_PUBLIC = 'tg_minapp_use_public_translate';
+    const LS_LANG = 'tg_minapp_lang_v1'; // 'ru' — translate into Russian, 'orig' — as published
+    const lang = () => store.get(LS_LANG) === 'orig' ? 'orig' : 'ru';
 
     /* ---------- Sources ---------- */
     // Reuters, AP and CNN have no usable public RSS any more (bot walls / a feed frozen in 2023),
     // so their headlines come through Google News.
     const googleNews = site => 'https://news.google.com/rss/search?q=site:' + site + '+when:1d&hl=en-US&gl=US&ceid=US:en';
     const SOURCES = [
+      {id:'bbc-ru', name:'Би-би-си: Русская служба', url:'https://feeds.bbci.co.uk/russian/rss.xml', ru:true},
+      {id:'dw-ru', name:'DW на русском', url:'https://rss.dw.com/xml/rss-ru-all', ru:true},
+      {id:'euronews-ru', name:'Euronews по-русски', url:'https://ru.euronews.com/rss?level=theme&name=news', ru:true},
+      {id:'meduza', name:'Медуза', url:'https://meduza.io/rss/all', ru:true},
+      {id:'novaya', name:'Новая газета Европа', url:'https://novayagazeta.eu/feed/rss', ru:true},
+      {id:'habr', name:'Хабр', url:'https://habr.com/ru/rss/articles/?fl=ru', ru:true},
+      {id:'vc', name:'vc.ru', url:'https://vc.ru/rss/all', ru:true},
+      {id:'ixbt', name:'iXBT', url:'https://www.ixbt.com/export/news.rss', ru:true},
       {id:'nytimes', name:'The New York Times', url:'https://rss.nytimes.com/services/xml/rss/nyt/World.xml'},
       {id:'bbc', name:'BBC News', url:'https://feeds.bbci.co.uk/news/rss.xml'},
       {id:'bbc-world', name:'BBC World', url:'https://feeds.bbci.co.uk/news/world/rss.xml'},
@@ -402,9 +422,14 @@
 
     function selectSource(id){
       const list = allSources();
-      current = list.find(s => s.id === id) || SOURCES[0];
+      current = list.find(s => s.id === id) || SOURCES.find(s => s.id === 'nytimes');
       const sel = $('sourceSelect');
-      sel.replaceChildren(...list.map(s => new Option(s.name, s.id)));
+      const group = (label, items) => { const g = document.createElement('optgroup'); g.label = label; g.append(...items.map(s => new Option(s.name, s.id))); return g; };
+      sel.replaceChildren(
+        ...list.filter(s => s.id === 'custom').map(s => new Option(s.name, s.id)),
+        group('На русском', SOURCES.filter(s => s.ru)),
+        group('На английском — с переводом', SOURCES.filter(s => !s.ru))
+      );
       sel.value = current.id;
       store.set(LS_SRC, current.id);
       window.scrollTo(0,0);
@@ -423,9 +448,17 @@
       try{
         const items = await (src.id === 'custom' ? fetchCustom(src.url) : fetchRss(src.url));
         if(seq !== loadSeq) return;
+        if(lang() === 'ru'){
+          // Headlines translated earlier are reused, so a refresh only translates new ones
+          const known = new Map((cached ? cached.items : []).map(it => [it.title, it.titleRu]));
+          items.forEach(it => { if(known.get(it.title)) it.titleRu = known.get(it.title); });
+          const ok = await translateTitles(items);
+          if(seq !== loadSeq) return;
+          if(!ok) toast('Не удалось перевести заголовки — показаны оригиналы');
+        }
         writeCache(src.url, items);
         // Leave an unchanged list alone, so texts opened by the reader stay open
-        const same = items.length === news.length && items.every((it,i) => it.title === news[i].title);
+        const same = items.length === news.length && items.every((it,i) => it.title === news[i].title && it.titleRu === news[i].titleRu);
         if(!same) showNews(items);
         else if(!fresh) toast('Новых новостей нет');
       }catch(err){
@@ -484,7 +517,7 @@
     function renderCard(it){
       const card = $('cardTpl').content.firstElementChild.cloneNode(true);
       const q = s => card.querySelector(s);
-      q('.ttl span').textContent = it.title;
+      q('.ttl span').textContent = (lang() === 'ru' && it.titleRu) || it.title;
       q('.when').textContent = timeAgo(it.date) || it.source;
       renderStats(q('.stats'), it);
       const desc = q('.desc'), btn = q('.btnExpand');
@@ -499,6 +532,13 @@
         btn.textContent = open ? 'Свернуть' : 'Раскрыть';
         btn.setAttribute('aria-expanded', String(open));
         if(!open) return;
+        if(lang() === 'ru' && needsTranslation(it)){
+          const done = translated.get(it);
+          if(done) return showText(desc, done.text);
+          desc.textContent = 'Загружаем и переводим текст…';
+          translateArticle(it).then(r => showText(desc, r.text), () => showText(desc, it.summary || 'Текст недоступен. Его можно прочитать на сайте источника.'));
+          return;
+        }
         showText(desc, it.summary || 'Загружаем текст…');
         fullText(it).then(text => showText(desc, text), () => { if(!it.summary) desc.textContent = 'Текст недоступен. Его можно прочитать на сайте источника.'; });
       });
@@ -559,11 +599,13 @@
     }
 
     /* ---------- Translation ---------- */
-    const publicTranslateEnabled = () => store.get(LS_PUBLIC) !== '0';
     class UserError extends Error {} // message is meant for the reader
+    const needsTranslation = it => !isRussian(it.title + ' ' + it.summary);
+    function withTimeout(promise, ms){
+      return Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))]);
+    }
 
-    // MyMemory rejects requests over 500 characters, so split at sentence ends and remember
-    // where paragraphs ended to put them back.
+    // Split long text at sentence ends, remembering where paragraphs ended to put them back.
     function splitIntoChunks(text, max){
       const chunks = []; let cur = '';
       const push = br => { const t = cur.trim(); if(t) chunks.push({ text:t, br }); else if(br && chunks.length) chunks[chunks.length-1].br = true; cur = ''; };
@@ -576,27 +618,40 @@
       push(false);
       return chunks;
     }
-    async function mymemory(text){
-      const j = JSON.parse(await fetchWithTimeout('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(text) + '&langpair=en|ru', {}, 12000));
-      const out = j.responseData && j.responseData.translatedText;
-      // Over the daily quota it answers with a warning in place of the translation
-      if(Number(j.responseStatus) !== 200 || !out || /^MYMEMORY WARNING/i.test(out)) throw new Error('mymemory: ' + (j.responseDetails || out || 'empty'));
-      return toText(out);
+    // Google Translate's free endpoint: no key, keeps line breaks. A form POST is a "simple"
+    // request, so there's no CORS preflight.
+    async function google(text){
+      const res = await fetchWithTimeout('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=ru&dt=t', { method:'POST', body:new URLSearchParams({ q:text }) }, 20000);
+      const out = (JSON.parse(res)[0] || []).map(seg => seg[0] || '').join('');
+      if(!out.trim()) throw new Error('google: empty translation');
+      return out;
     }
-    async function translatePublic(text){
-      const chunks = splitIntoChunks(text, 450), out = [];
-      let next = 0, failed = false;
-      const worker = async () => {
-        while(next < chunks.length && !failed){
-          const i = next++;
-          try{ out[i] = await mymemory(chunks[i].text); }catch(e){ console.warn(e); failed = true; }
-        }
+    async function translateFree(text){
+      const chunks = splitIntoChunks(text, 4000);
+      try{
+        const out = await Promise.all(chunks.map(c => google(c.text)));
+        return { text: out.map((t,i) => t.trim() + (chunks[i].br ? '\n\n' : ' ')).join('').trim() };
+      }catch(e){
+        console.warn('translate', e);
+        throw new UserError('Перевод сейчас недоступен. Попробуйте позже или добавьте ключ OpenAI в настройках.');
+      }
+    }
+    // Headlines go one per line, a few thousand characters per request. Returns false if any failed.
+    async function translateTitles(items){
+      const todo = items.filter(it => !it.titleRu && !isRussian(it.title));
+      const batches = [];
+      for(const it of todo){
+        const last = batches[batches.length - 1];
+        if(last && last.reduce((n, x) => n + x.title.length + 1, 0) + it.title.length < 3500) last.push(it);
+        else batches.push([it]);
+      }
+      const one = async batch => {
+        const lines = (await google(batch.map(it => it.title.replace(/\s+/g,' ')).join('\n'))).split('\n').map(l => l.trim());
+        if(lines.length === batch.length) batch.forEach((it, i) => { if(lines[i]) it.titleRu = lines[i]; });
+        else await Promise.all(batch.map(async it => { it.titleRu = (await google(it.title)).trim(); }));
       };
-      await Promise.all([worker(), worker(), worker()]);
-      const done = out.findIndex((_, i) => out[i] === undefined);
-      const ready = failed ? out.slice(0, done < 0 ? out.length : done) : out;
-      if(!ready.length) throw new UserError('Бесплатный перевод сейчас недоступен: возможно, исчерпан дневной лимит. Попробуйте позже или добавьте ключ OpenAI в настройках.');
-      return { text: ready.map((t,i) => t + (chunks[i].br ? '\n\n' : ' ')).join('').trim(), partial: failed };
+      try{ await withTimeout(Promise.all(batches.map(one)), 10000); return true; }
+      catch(e){ console.warn('titles', e); return false; }
     }
     async function translateOpenAI(text, key){
       const body = JSON.stringify({ model:'gpt-5-mini', instructions:'Переведи текст пользователя на русский язык. Сохрани деление на абзацы. Ничего не добавляй и не комментируй, верни только перевод.', input:text });
@@ -608,13 +663,25 @@
       }
       const out = (JSON.parse(raw).output || []).flatMap(o => o.content || []).filter(c => c.type === 'output_text').map(c => c.text).join('').trim();
       if(!out) throw new UserError('OpenAI вернул пустой перевод. Попробуйте ещё раз.');
-      return { text:out, partial:false };
+      return { text:out };
     }
     function translate(text){
       const key = (store.get(LS_KEY) || '').trim();
-      if(key) return translateOpenAI(text, key);
-      if(!publicTranslateEnabled()) return Promise.reject(new UserError('Добавьте ключ OpenAI или включите бесплатный перевод в настройках.'));
-      return translatePublic(text);
+      return key ? translateOpenAI(text, key) : translateFree(text);
+    }
+    // Full text first, then its translation; one shared request per article for list and dialog.
+    const translated = new WeakMap(), translating = new WeakMap();
+    function translateArticle(it){
+      if(translated.has(it)) return Promise.resolve(translated.get(it));
+      if(!translating.has(it)){
+        const p = fullText(it).catch(() => {}).then(() => Promise.all([
+          translate(it.summary || it.title),
+          it.titleRu || isRussian(it.title) ? null : google(it.title).then(t => { it.titleRu = t.trim(); }, () => {})
+        ])).then(([r]) => { translated.set(it, r); return r; });
+        translating.set(it, p);
+        p.catch(() => {}).finally(() => translating.delete(it));
+      }
+      return translating.get(it);
     }
 
     /* ---------- Dialogs ---------- */
@@ -641,53 +708,49 @@
     document.querySelectorAll('.backdrop').forEach(b => b.addEventListener('click', e => { if(e.target === b || e.target.closest('[data-close]')) closeLayer(); }));
     document.addEventListener('keydown', e => { if(e.key === 'Escape') closeLayer(); });
 
-    let detail = null; // article in the dialog
-    let showingTranslation = false;
-    const translations = new WeakMap(); // article → { text, partial }
+    let view = null; // the open article: { it, showRu, loading, translating, noFull, error }
 
     function hint(text){ $('detailHint').textContent = text || ''; $('detailHint').hidden = !text; }
-    function renderDetailBody(){
-      const tr = showingTranslation && translations.get(detail);
-      showText($('detailBody'), tr ? tr.text : detail.summary);
-      $('btnTranslate').textContent = tr ? 'Оригинал' : 'Перевести';
+    function renderDetail(){
+      const v = view, it = v.it, body = $('detailBody');
+      const tr = v.showRu && translated.get(it);
+      $('detailTitle').textContent = v.showRu ? (it.titleRu || it.title) : it.title;
+      if(tr) showText(body, tr.text);
+      else if(v.showRu) body.innerHTML = '<div class="skeleton" style="width:96%"></div><div class="skeleton" style="width:90%"></div><div class="skeleton" style="width:72%"></div>';
+      else showText(body, it.summary);
+      $('btnTranslate').textContent = v.showRu ? 'Оригинал' : 'На русском';
+      const busy = v.showRu ? v.translating : v.loading;
+      hint(v.error || (busy ? (v.showRu ? 'Загружаем и переводим текст…' : 'Загружаем полный текст…')
+        : v.noFull ? (it.summary ? 'Это анонс. Полный текст доступен на сайте источника.' : 'Текст доступен только на сайте источника.') : ''));
+    }
+    async function showTranslation(v){
+      v.showRu = true; v.error = '';
+      if(!translated.has(v.it)){
+        v.translating = true;
+        if(view === v) renderDetail();
+        try{ await translateArticle(v.it); }
+        catch(e){ v.showRu = false; v.error = e instanceof UserError ? e.message : 'Не удалось перевести. Попробуйте ещё раз.'; }
+        v.translating = false;
+      }
+      if(view === v) renderDetail();
     }
     function openDetail(it){
-      detail = it; showingTranslation = false;
+      const v = view = { it, showRu:false, loading:true, translating:false, noFull:false, error:'' };
       delete $('detailBody').dataset.full;
-      $('detailTitle').textContent = it.title;
       $('detailMeta').textContent = metaLine(it);
       renderStats($('detailStats'), it);
       $('openLink').hidden = !it.link; $('openLink').href = it.link || '#';
       $('commentsLink').hidden = !it.commentsUrl; $('commentsLink').href = it.commentsUrl || '#';
-      $('btnTranslate').disabled = false;
-      $('btnTranslate').hidden = isRussian(it.title + it.summary);
-      renderDetailBody();
-      hint('Загружаем полный текст…');
+      const need = needsTranslation(it);
+      $('btnTranslate').hidden = !need;
       openLayer($('detail'));
-      fullText(it).then(
-        () => { if(detail === it){ hint(''); if(!showingTranslation) renderDetailBody(); } },
-        () => { if(detail === it) hint(it.summary ? 'Это анонс. Полный текст доступен на сайте источника.' : 'Текст доступен только на сайте источника.'); }
-      );
+      fullText(it).catch(() => { v.noFull = true; }).finally(() => { v.loading = false; if(view === v) renderDetail(); });
+      if(need && lang() === 'ru') showTranslation(v); else renderDetail();
     }
-    $('btnTranslate').addEventListener('click', async () => {
-      const it = detail, btn = $('btnTranslate');
-      if(showingTranslation){ showingTranslation = false; renderDetailBody(); hint(''); return; }
-      let error = '';
-      if(!translations.has(it)){
-        btn.disabled = true; btn.textContent = 'Переводим…';
-        try{
-          await fullText(it).catch(() => {}); // translate the whole article, not the blurb
-          translations.set(it, await translate(it.summary || it.title));
-        }catch(e){
-          console.warn('translate', e);
-          error = e instanceof UserError ? e.message : 'Не удалось перевести. Попробуйте ещё раз.';
-        }
-        if(detail !== it) return; // another article is open now
-        btn.disabled = false;
-      }
-      showingTranslation = !error;
-      renderDetailBody();
-      hint(error || (translations.get(it).partial ? 'Переведена только часть текста: бесплатный переводчик перестал отвечать.' : ''));
+    $('btnTranslate').addEventListener('click', () => {
+      const v = view;
+      if(v.showRu){ v.showRu = false; v.error = ''; renderDetail(); }
+      else showTranslation(v);
     });
 
     /* ---------- Settings ---------- */
@@ -695,7 +758,7 @@
     $('btnSettings').addEventListener('click', () => {
       $('inputFeed').value = store.get(LS_CUSTOM) || '';
       $('inputApiKey').value = store.get(LS_KEY) || '';
-      $('usePublicTranslate').checked = publicTranslateEnabled();
+      document.querySelector(`#langGroup input[value="${lang()}"]`).checked = true;
       feedError('');
       openLayer($('settings'));
     });
@@ -716,7 +779,36 @@
       store.set(LS_KEY, v); toast('Ключ сохранён');
     });
     $('clearApiKey').addEventListener('click', () => { store.del(LS_KEY); $('inputApiKey').value = ''; toast('Ключ удалён'); });
-    $('usePublicTranslate').addEventListener('change', e => store.set(LS_PUBLIC, e.target.checked ? '1' : '0'));
+    $('langGroup').addEventListener('change', e => setLang(e.target.value));
+
+    /* ---------- Language ---------- */
+    function syncLangButton(){
+      const ru = lang() === 'ru';
+      $('btnLang').setAttribute('aria-pressed', String(ru));
+      $('btnLang').firstElementChild.textContent = ru ? 'Рус' : 'Ориг.';
+      $('btnLang').setAttribute('aria-label', ru ? 'Новости на русском. Переключить на язык оригинала' : 'Новости на языке оригинала. Переключить на русский');
+    }
+    let langSeq = 0;
+    async function setLang(value){
+      store.set(LS_LANG, value);
+      syncLangButton();
+      const seq = ++langSeq, list = news, src = current;
+      if(value === 'ru' && list.length){
+        $('btnRefresh').classList.add('busy');
+        const ok = await translateTitles(list);
+        $('btnRefresh').classList.remove('busy');
+        if(seq !== langSeq || news !== list) return;
+        if(!ok) toast('Не удалось перевести заголовки');
+        writeCache(src.url, list);
+      }
+      const keep = shown;
+      showNews(news);
+      while(shown < keep) renderMore();
+    }
+    $('btnLang').addEventListener('click', () => {
+      setLang(lang() === 'ru' ? 'orig' : 'ru');
+      toast(lang() === 'ru' ? 'Новости на русском' : 'Новости на языке оригинала');
+    });
     $('clearCache').addEventListener('click', () => { store.del(LS_CACHE); toast('Сохранённые новости удалены'); });
 
     let toastTimer;
@@ -759,6 +851,7 @@
     });
 
     /* ---------- Boot ---------- */
+    syncLangButton();
     if(tg()) initTelegram(); else $('tgSdk').addEventListener('load', initTelegram);
     $('sourceSelect').addEventListener('change', e => selectSource(e.target.value));
     $('btnRefresh').addEventListener('click', () => load());

@@ -461,7 +461,7 @@
           <p class="hint">Копии лент для чтения, когда источник не отвечает.</p>
           <button id="clearCache" class="btn">Очистить</button>
         </div>
-        <p class="hint">Версия от 26 декабря 2026 (дневник в облаке Telegram). Если видите старую — закройте приложение и откройте снова.</p>
+        <p class="hint">Версия от 26 декабря 2026 (сервер бота, вкладка «Админ»). Если видите старую — закройте приложение и откройте снова.</p>
       </div>
     </div>
   </div>
@@ -1817,7 +1817,7 @@
 
     /* ---------- Admin: who uses the bot (only the bot's owner sees this) ---------- */
     // The bot's server. It checks Telegram's signature on initData, so the admin tab can't be faked.
-    const BOT_SERVER = '';
+    const BOT_SERVER = 'https://cryptotradr-bot.ilyxich-959.workers.dev';
     let isAdmin = false, wantAdmin = false, adminData = null;
     async function serverGet(path){
       const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 12000);

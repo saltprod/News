@@ -13,5 +13,5 @@ TG_API = "https://api.telegram.org"
 [[d1_databases]]
 binding = "DB"
 database_name = "cryptotradr-bot"
-database_id = "00000000-0000-0000-0000-000000000000" # set after `wrangler d1 create`
+database_id = "e67b45b1-98c6-43df-a701-a3447569b7dc" # set after `wrangler d1 create`
 migrations_dir = "migrations"

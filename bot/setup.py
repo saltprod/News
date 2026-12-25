@@ -12,7 +12,7 @@ Run:  python3 bot/setup.py
 The token is asked for without echo (or taken from BOT_TOKEN) and is never saved.
 Options: --chat-id N (skip the lookup), --no-pin, --no-effect, --app-url URL.
 """
-import argparse, getpass, json, os, sys, time, urllib.error, urllib.request
+import argparse, getpass, json, os, re, sys, time, urllib.error, urllib.request
 
 APP_URL = 'https://saltprod.github.io/News/'
 CHAT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.chat_id')  # git-ignored
@@ -46,6 +46,25 @@ def keyboard(url, username):
 API_BASE = os.environ.get('TG_API', 'https://api.telegram.org')  # overridable for tests
 
 
+def read_token():
+    """The token from BOT_TOKEN or a hidden prompt. Accepts a whole pasted BotFather message too."""
+    raw = os.environ.get('BOT_TOKEN') or getpass.getpass('Токен бота от @BotFather (ввод скрыт): ')
+    m = re.search(r'\d{6,}:[A-Za-z0-9_-]{30,}', raw)
+    if not m:
+        raise SystemExit('Не нашёл токен во введённом тексте. Он выглядит как 123456789:AAH… — '
+                         'скопируйте его в @BotFather: /mybots → бот → API Token.')
+    return m.group(0)
+
+
+def explain(method, body):
+    code, desc = body.get('error_code'), body.get('description', body)
+    if code == 404:
+        return f'Ошибка {method}: Telegram не знает такого токена. Скорее всего, он скопирован не полностью или с лишними символами — скопируйте заново: @BotFather → /mybots → бот → API Token.'
+    if code == 401:
+        return f'Ошибка {method}: токен отозван. Возьмите актуальный: @BotFather → /mybots → бот → API Token.'
+    return f'Ошибка {method}: {desc}'
+
+
 def call(token, method, payload=None, quiet=False):
     req = urllib.request.Request(f'{API_BASE}/bot{token}/{method}', data=json.dumps(payload or {}).encode(),
                                  headers={'Content-Type': 'application/json'})
@@ -57,7 +76,7 @@ def call(token, method, payload=None, quiet=False):
     if not body.get('ok'):
         if quiet:
             return None
-        raise SystemExit(f'Ошибка {method}: {body.get("description", body)}')
+        raise SystemExit(explain(method, body))
     return body['result']
 
 
@@ -84,9 +103,7 @@ def main():
     args = ap.parse_args()
     url = args.app_url if args.app_url.endswith('/') else args.app_url + '/'
 
-    token = os.environ.get('BOT_TOKEN') or getpass.getpass('Токен бота от @BotFather (ввод скрыт): ').strip()
-    if ':' not in token:
-        raise SystemExit('Это не похоже на токен бота: он выглядит как 123456789:AA…')
+    token = read_token()
 
     me = call(token, 'getMe')
     print(f'Бот: @{me["username"]}')

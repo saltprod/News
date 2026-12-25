@@ -7,9 +7,28 @@ Opening the Mini App from a button or the menu sends the bot nothing, so those v
 
 Run:  python3 bot/stats.py      (asks for the token without echo, or reads BOT_TOKEN)
 """
-import collections, datetime, getpass, json, os, urllib.error, urllib.request
+import collections, datetime, getpass, json, os, re, urllib.error, urllib.request
 
 API_BASE = os.environ.get('TG_API', 'https://api.telegram.org')
+
+
+def read_token():
+    """The token from BOT_TOKEN or a hidden prompt. Accepts a whole pasted BotFather message too."""
+    raw = os.environ.get('BOT_TOKEN') or getpass.getpass('Токен бота от @BotFather (ввод скрыт): ')
+    m = re.search(r'\d{6,}:[A-Za-z0-9_-]{30,}', raw)
+    if not m:
+        raise SystemExit('Не нашёл токен во введённом тексте. Он выглядит как 123456789:AAH… — '
+                         'скопируйте его в @BotFather: /mybots → бот → API Token.')
+    return m.group(0)
+
+
+def explain(method, body):
+    code, desc = body.get('error_code'), body.get('description', body)
+    if code == 404:
+        return f'Ошибка {method}: Telegram не знает такого токена. Скорее всего, он скопирован не полностью или с лишними символами — скопируйте заново: @BotFather → /mybots → бот → API Token.'
+    if code == 401:
+        return f'Ошибка {method}: токен отозван. Возьмите актуальный: @BotFather → /mybots → бот → API Token.'
+    return f'Ошибка {method}: {desc}'
 
 
 def call(token, method, payload=None):
@@ -21,12 +40,12 @@ def call(token, method, payload=None):
     except urllib.error.HTTPError as e:
         body = json.load(e)
     if not body.get('ok'):
-        raise SystemExit(f'Ошибка {method}: {body.get("description", body)}')
+        raise SystemExit(explain(method, body))
     return body['result']
 
 
 def main():
-    token = os.environ.get('BOT_TOKEN') or getpass.getpass('Токен бота от @BotFather (ввод скрыт): ').strip()
+    token = read_token()
     me = call(token, 'getMe')
     print(f'Бот: @{me["username"]}')
 

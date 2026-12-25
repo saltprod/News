@@ -48,7 +48,9 @@
     @keyframes spin{to{transform:rotate(360deg)}}
 
     main{padding-top:12px;padding-bottom:calc(80px + var(--safe-bottom))}
-    body:not([data-tab=trade]) .trade-only, body[data-tab=trade] .news-only{display:none !important}
+    body:not([data-tab=trade]) .trade-only, body:not([data-tab=journal]) .journal-only, body[data-tab=trade] .news-only, body[data-tab=journal] .news-only{display:none !important}
+    body[data-tab=journal] .not-journal{display:none !important}
+    .big-title{margin:0;font-size:19px;font-weight:650;line-height:32px}
 
     /* Bottom tabs */
     .tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;justify-content:center;padding-bottom:var(--safe-bottom);border-top:1px solid var(--line);background:var(--bg)}
@@ -99,6 +101,32 @@
     .ind .val{text-align:right;font-variant-numeric:tabular-nums}
     .ind p{grid-column:1 / -1;margin:0;color:var(--muted);font-size:13px}
     .vote{font-size:12px;font-weight:600;white-space:nowrap}
+    /* Position calculator */
+    .seg{display:inline-flex;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+    .seg label{position:relative;display:block}
+    .seg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+    .seg span{display:block;min-width:84px;padding:8px 14px;border-radius:8px;color:var(--muted);font-weight:600;text-align:center}
+    .seg input:checked + span{background:var(--raised);color:var(--text)}
+    .seg input:focus-visible + span{outline:2px solid var(--link)}
+    .calc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-top:12px}
+    .calc-grid label, .form-label{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:13px}
+    .calc-out{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:14px 0 0;padding:12px 14px;border-radius:10px;background:var(--raised);font-variant-numeric:tabular-nums}
+    .calc-out dt{color:var(--muted)}
+    .calc-out dd{margin:0;font-weight:600;text-align:right}
+    .warn{margin:10px 0 0;padding-left:12px;border-left:2px solid #fbb315;font-size:13px}
+    /* Journal */
+    .stat-tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
+    @media (min-width:640px){ .stat-tiles{grid-template-columns:repeat(4,1fr)} }
+    .tile{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+    .tile span{display:block;color:var(--muted);font-size:13px}
+    .tile b{display:block;margin-top:2px;font-size:20px;font-weight:650;font-variant-numeric:tabular-nums}
+    .section{margin:20px 0 8px;color:var(--muted);font-size:15px;font-weight:600}
+    .trade-row{cursor:auto}
+    .tr-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+    .tr-head span, .tr-line{color:var(--muted);font-size:13px}
+    .tr-line{margin-top:4px;font-variant-numeric:tabular-nums}
+    .tr-result{margin-top:6px;font-variant-numeric:tabular-nums}
+    .trade-row .row{margin:10px 0 8px}
     .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
     .notice{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;padding:8px 8px 8px 14px;border-radius:10px;background:var(--raised);font-size:13px}
 
@@ -185,6 +213,10 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </div>
         </div>
+        <div class="heading journal-only">
+          <h1>Торговля</h1>
+          <p class="big-title">Дневник сделок</p>
+        </div>
         <div class="heading news-only">
           <h1 id="appTitle">Моя лента</h1>
           <div class="picker">
@@ -192,7 +224,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </div>
         </div>
-        <button id="btnLang" class="lang-btn" aria-pressed="true" title="Язык новостей"><span>Рус</span></button>
+        <button id="btnLang" class="lang-btn not-journal" aria-pressed="true" title="Язык новостей"><span>Рус</span></button>
         <button id="btnRefresh" class="icon-btn" aria-label="Обновить" title="Обновить">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/></svg>
         </button>
@@ -214,6 +246,17 @@
       <div id="coins" class="news-list" aria-live="polite"></div>
     </main>
 
+    <main class="wrap journal-only">
+      <div id="jStats" class="stat-tiles"></div>
+      <button id="jAdd" class="btn primary">Добавить сделку</button>
+      <div id="jEmpty" class="empty" hidden><strong>Сделок пока нет</strong><p>Рассчитайте позицию в карточке монеты на вкладке «Торговля» и запишите её сюда — или добавьте сделку вручную.</p></div>
+      <h2 class="section" id="jOpenTitle">Открытые</h2>
+      <div id="jOpen" class="news-list"></div>
+      <h2 class="section" id="jClosedTitle">Закрытые</h2>
+      <div id="jClosed" class="news-list"></div>
+      <p class="hint">Дневник хранится только на этом устройстве и никуда не отправляется.</p>
+    </main>
+
     <nav class="tabs" role="tablist" aria-label="Разделы">
       <button class="tab" role="tab" data-tab="news" aria-selected="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
@@ -222,6 +265,10 @@
       <button class="tab" role="tab" data-tab="trade" aria-selected="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16"/><path d="m4 15 5-5 4 3 7-7"/><path d="M15 6h5v5"/></svg>
         Торговля
+      </button>
+      <button class="tab" role="tab" data-tab="journal" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6z"/><path d="M6 3a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2"/><path d="M10 8h5M10 12h5"/></svg>
+        Дневник
       </button>
     </nav>
   </div>
@@ -254,6 +301,25 @@
         </figure>
         <h3>Почему такой сигнал</h3>
         <ul id="indicators" class="ind"></ul>
+        <h3>Расчёт позиции</h3>
+        <form id="calc" novalidate>
+          <div class="seg" role="radiogroup" aria-label="Направление сделки">
+            <label><input type="radio" name="cSide" value="long" checked /><span>Лонг</span></label>
+            <label><input type="radio" name="cSide" value="short" /><span>Шорт</span></label>
+          </div>
+          <div class="calc-grid">
+            <label>Депозит, $<input id="cDeposit" class="field" inputmode="decimal" autocomplete="off" /></label>
+            <label>Риск на сделку, %<input id="cRisk" class="field" inputmode="decimal" autocomplete="off" /></label>
+            <label>Вход, $<input id="cEntry" class="field" inputmode="decimal" autocomplete="off" /></label>
+            <label>Стоп, $<input id="cStop" class="field" inputmode="decimal" autocomplete="off" /></label>
+            <label>Цель, $<input id="cTarget" class="field" inputmode="decimal" autocomplete="off" placeholder="необязательно" /></label>
+          </div>
+          <p id="cHint" class="hint"></p>
+          <dl id="cOut" class="calc-out"></dl>
+          <div id="cWarn"></div>
+          <p id="cError" class="error" role="alert" hidden></p>
+          <div class="row"><button id="cSave" class="btn primary">Записать в дневник</button><button type="button" id="cReset" class="btn">Вернуть подсказку</button></div>
+        </form>
         <h3>Новости</h3>
         <div id="coinNews" class="news-list"></div>
       </div>
@@ -291,6 +357,45 @@
     </div>
   </div>
 
+  <div id="closeSheet" class="backdrop" hidden>
+    <div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="closeTitle" tabindex="-1">
+      <div class="sheet-head"><h2 id="closeTitle">Закрыть сделку</h2><button class="icon-btn" data-close aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <div class="sheet-body">
+        <form id="closeForm" novalidate>
+          <p id="closeInfo" class="hint" style="margin-top:0"></p>
+          <label class="form-label">Цена выхода, $<input id="closeExit" class="field" inputmode="decimal" autocomplete="off" /></label>
+          <div class="row"><button type="button" class="btn small" data-fill="stop">По стопу</button><button type="button" class="btn small" data-fill="target">По цели</button><button type="button" class="btn small" data-fill="now">По текущей</button></div>
+          <dl id="closeOut" class="calc-out"></dl>
+          <p id="closeError" class="error" role="alert" hidden></p>
+          <div class="row"><button class="btn primary">Закрыть сделку</button></div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div id="addSheet" class="backdrop" hidden>
+    <div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="addTitle" tabindex="-1">
+      <div class="sheet-head"><h2 id="addTitle">Новая сделка</h2><button class="icon-btn" data-close aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <div class="sheet-body">
+        <form id="addForm" novalidate>
+          <div class="seg" role="radiogroup" aria-label="Направление сделки">
+            <label><input type="radio" name="aSide" value="long" checked /><span>Лонг</span></label>
+            <label><input type="radio" name="aSide" value="short" /><span>Шорт</span></label>
+          </div>
+          <div class="calc-grid">
+            <label>Монета<select id="aCoin" class="field"></select></label>
+            <label>Количество монет<input id="aSize" class="field" inputmode="decimal" autocomplete="off" /></label>
+            <label>Вход, $<input id="aEntry" class="field" inputmode="decimal" autocomplete="off" /></label>
+            <label>Стоп, $<input id="aStop" class="field" inputmode="decimal" autocomplete="off" /></label>
+            <label>Цель, $<input id="aTarget" class="field" inputmode="decimal" autocomplete="off" placeholder="необязательно" /></label>
+          </div>
+          <p id="addError" class="error" role="alert" hidden></p>
+          <div class="row"><button class="btn primary">Добавить</button></div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <div id="settings" class="backdrop" hidden>
     <div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" tabindex="-1">
       <div class="sheet-head"><h2 id="settingsTitle">Настройки</h2><button class="icon-btn" data-close aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -319,7 +424,7 @@
           <p class="hint">Копии лент для чтения, когда источник не отвечает.</p>
           <button id="clearCache" class="btn">Очистить</button>
         </div>
-        <p class="hint">Версия от 26 декабря 2026. Если видите старую — закройте приложение и откройте снова.</p>
+        <p class="hint">Версия от 26 декабря 2026 (сигналы, калькулятор, дневник). Если видите старую — закройте приложение и откройте снова.</p>
       </div>
     </div>
   </div>
@@ -329,9 +434,10 @@
   <script>
     'use strict';
     const $ = id => document.getElementById(id);
-    const activeTab = () => document.body.dataset.tab === 'trade' ? 'trade' : 'news';
+    const activeTab = () => ['trade','journal'].includes(document.body.dataset.tab) ? document.body.dataset.tab : 'news';
     const busy = { news:false, trade:false };
-    function setBusy(tab, on){ busy[tab] = on; $('btnRefresh').classList.toggle('busy', busy[activeTab()]); }
+    const busyKey = tab => tab === 'news' ? 'news' : 'trade'; // the journal shows market prices too
+    function setBusy(tab, on){ busy[tab] = on; $('btnRefresh').classList.toggle('busy', busy[busyKey(activeTab())]); }
     const tg = () => window.Telegram && window.Telegram.WebApp;
     // Outside Telegram the SDK still defines WebApp, but reports platform "unknown".
     const inTelegram = () => !!tg() && tg().platform !== 'unknown';
@@ -1033,6 +1139,13 @@
       const signal = ema(line, 9);
       return { line, signal, hist: line.map((v, i) => v !== null && signal[i] !== null ? v - signal[i] : null) };
     }
+    // Wilder's average true range: the typical size of one candle, used to suggest a stop
+    function atr(highs, lows, closes, n = 14){
+      const tr = closes.map((_, i) => i === 0 ? highs[0] - lows[0] : Math.max(highs[i] - lows[i], Math.abs(highs[i] - closes[i-1]), Math.abs(lows[i] - closes[i-1])));
+      let a = tr.slice(1, n + 1).reduce((s, v) => s + v, 0) / n;
+      for(let i = n + 1; i < tr.length; i++) a = (a * (n - 1) + tr[i]) / n;
+      return a;
+    }
     // How many candles ago a crossed b (within `within`), or -1
     function crossAgo(a, b, within){
       const last = a.length - 1, side = i => Math.sign(a[i] - b[i]);
@@ -1138,13 +1251,15 @@
           if(!t || !Array.isArray(k) || k.length < 60) return null;
           const closed = k.slice(0, -1); // the last candle is still forming
           const closes = closed.map(x => +x[4]);
-          return { ...c, price:+t.lastPrice, change:+t.priceChangePercent, closes, times:closed.map(x => x[0]), a:analyze(closes) };
+          return { ...c, price:+t.lastPrice, change:+t.priceChangePercent, closes, times:closed.map(x => x[0]), a:analyze(closes),
+            atr: atr(closed.map(x => +x[2]), closed.map(x => +x[3]), closes) };
         }).filter(Boolean);
         if(!coins.length) throw new Error('no market data');
         trade = { tf, at:Date.now(), coins };
         renderCoins();
         if(coins.length < COINS.length){ $('tradeNoticeText').textContent = 'Не все монеты загрузились.'; $('tradeNotice').hidden = false; }
         if(coinView && $('coinSheet').hidden === false) renderCoinSheet(false);
+        if(activeTab() === 'journal') renderJournal();
       }catch(e){
         if(seq !== tradeSeq) return;
         console.error('trade', e);
@@ -1214,6 +1329,7 @@
       setBadge($('coinBadge'), c.a);
       $('coinBadge').textContent = c.a.label + ' · ' + (c.a.score > 0 ? '+' : '') + c.a.score + ' из ' + c.a.votes.length;
       $('coinLink').href = 'https://www.binance.com/ru/trade/' + c.sym + '_USDT';
+      if(first) initCalc(c);
       drawChart(c);
       $('indicators').replaceChildren(...c.a.votes.map(v => {
         const li = document.createElement('li');
@@ -1240,7 +1356,8 @@
       const data = { closes:c.closes.slice(from), e20:c.a.e20.slice(from), e50:c.a.e50.slice(from) };
       const times = c.times.slice(from);
       const W = svg.clientWidth || 320, H = 210, top = 8, bottom = 22, right = 64;
-      const vals = CHART_SERIES.flatMap(s => data[s.key]).filter(v => v !== null);
+      const refs = calcRefs(c);
+      const vals = CHART_SERIES.flatMap(s => data[s.key]).concat(refs.map(r => r.v)).filter(v => v !== null);
       let min = Math.min(...vals), max = Math.max(...vals);
       const pad = (max - min) * 0.06 || max * 0.01; min -= pad; max += pad;
       const x = i => i / (N - 1) * (W - right), y = v => top + (1 - (v - min) / (max - min)) * (H - top - bottom);
@@ -1254,6 +1371,12 @@
         nodes.push(el('line', { class:'grid', x1:0, x2:W - right, y1:gy, y2:gy }), el('text', { x:W - right + 6, y:gy + 4 }, fmtPrice(v)));
       }
       nodes.push(el('text', { x:0, y:H - 4 }, fmtTime(times[0], trade.tf)), el('text', { x:W - right, y:H - 4, 'text-anchor':'end' }, fmtTime(times[N-1], trade.tf)));
+      // Entry, stop and target from the calculator: dashed, under the data lines, named with their price
+      for(const ref of refs){
+        const ry = y(ref.v);
+        nodes.push(el('line', { x1:0, x2:W - right, y1:ry, y2:ry, stroke:'#9fb3d6', 'stroke-width':1.5, 'stroke-dasharray':'6 4' }),
+          el('text', { x:4, y:ry - 5 }, ref.name + ' ' + fmtPrice(ref.v)));
+      }
       for(const s of CHART_SERIES.slice().reverse()){
         const pts = data[s.key].map((v, i) => v === null ? null : x(i).toFixed(1) + ',' + y(v).toFixed(1)).filter(Boolean).join(' ');
         nodes.push(el('polyline', { class:'series', points:pts, stroke:s.color }));
@@ -1344,30 +1467,239 @@
       box.replaceChildren(...items.map(renderCard));
     }
 
+    /* ---------- Position calculator ---------- */
+    const LS_CALC = 'tg_minapp_calc_v1', LS_JOURNAL = 'tg_minapp_journal_v1';
+    // Accepts "1 234,5", "1234.5" and "$1234"
+    const num = v => { const n = parseFloat(String(v).replace(/[\s\u00a0$]/g, '').replace(',', '.')); return Number.isFinite(n) ? n : NaN; };
+    const inDigits = v => v >= 1000 ? 1 : v >= 100 ? 2 : v >= 1 ? 3 : 5;
+    const toInput = v => String(+v.toFixed(inDigits(Math.abs(v)))).replace('.', ',');
+    const fmtUsd = (v, signed) => (v < 0 ? '−' : signed && v > 0 ? '+' : '') + '$' + Math.abs(v).toLocaleString('ru-RU', { minimumFractionDigits:2, maximumFractionDigits:2 });
+    const fmtR = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toLocaleString('ru-RU', { minimumFractionDigits:1, maximumFractionDigits:1 }) + ' R';
+    const fmtSize = (v, sym) => v.toLocaleString('ru-RU', { maximumSignificantDigits:4 }) + ' ' + sym;
+    const radio = name => document.querySelector('input[name="' + name + '"]:checked').value;
+    const setRadio = (name, value) => { document.querySelector('input[name="' + name + '"][value="' + value + '"]').checked = true; };
+    const sideName = side => side === 'long' ? 'Лонг' : 'Шорт';
+
+    // Checks a plan; the same rules for the calculator and for a trade typed in by hand
+    function checkPlan({ side, entry, stop, target }){
+      if(!(entry > 0)) return 'Укажите цену входа.';
+      if(!(stop > 0)) return 'Укажите стоп.';
+      if(side === 'long' && stop >= entry) return 'В лонге стоп должен быть ниже входа.';
+      if(side === 'short' && stop <= entry) return 'В шорте стоп должен быть выше входа.';
+      if(Number.isFinite(target) && (side === 'long' ? target <= entry : target >= entry)) return side === 'long' ? 'В лонге цель должна быть выше входа.' : 'В шорте цель должна быть ниже входа.';
+      return '';
+    }
+    let calc = null; // { sym, plan } — the plan is null while the form has an error
+    function calcCoin(){ return trade && calc && trade.coins.find(c => c.sym === calc.sym); }
+    function calcRefs(c){
+      if(!calc || calc.sym !== c.sym || !calc.plan) return [];
+      const p = calc.plan;
+      return [{ name:'Вход', v:p.entry }, { name:'Стоп', v:p.stop }, ...(Number.isFinite(p.target) ? [{ name:'Цель', v:p.target }] : [])];
+    }
+    function initCalc(c){
+      calc = { sym:c.sym, plan:null };
+      let saved = {};
+      try{ saved = JSON.parse(store.get(LS_CALC)) || {}; }catch(e){}
+      $('cDeposit').value = toInput(saved.deposit > 0 ? saved.deposit : 1000);
+      $('cRisk').value = toInput(saved.risk > 0 ? saved.risk : 1);
+      setRadio('cSide', c.a.kind === 'sell' ? 'short' : 'long');
+      suggestPlan(c);
+    }
+    // Stop 1.5 ATR away from the price, target twice as far as the stop
+    function suggestPlan(c){
+      const long = radio('cSide') === 'long', d = 1.5 * c.atr;
+      $('cEntry').value = toInput(c.price);
+      $('cStop').value = toInput(long ? c.price - d : c.price + d);
+      $('cTarget').value = toInput(long ? c.price + 2 * d : c.price - 2 * d);
+      $('cHint').textContent = 'Подсказка: стоп на 1,5 ATR от цены (ATR — средний размах свечи по ' + TIMEFRAMES[trade.tf] + ', сейчас ' + fmtPrice(c.atr) + '), цель вдвое дальше стопа. Поменяйте под свой план.';
+      updateCalc();
+    }
+    function updateCalc(){
+      const c = calcCoin();
+      if(!c) return;
+      const deposit = num($('cDeposit').value), risk = num($('cRisk').value);
+      const plan = { side:radio('cSide'), entry:num($('cEntry').value), stop:num($('cStop').value), target:num($('cTarget').value) };
+      let error = !(deposit > 0) ? 'Укажите депозит.' : !(risk > 0 && risk <= 100) ? 'Риск — от 0 до 100 % депозита.' : checkPlan(plan);
+      $('cError').textContent = error; $('cError').hidden = !error;
+      $('cSave').disabled = !!error;
+      const out = $('cOut'), warn = $('cWarn');
+      warn.replaceChildren();
+      if(error){ out.hidden = true; calc.plan = null; drawChart(c); return; }
+      store.set(LS_CALC, JSON.stringify({ deposit, risk }));
+      const riskUsd = deposit * risk / 100, dist = Math.abs(plan.entry - plan.stop);
+      const size = riskUsd / dist, notional = size * plan.entry, leverage = notional / deposit;
+      const hasTarget = Number.isFinite(plan.target), rr = hasTarget ? Math.abs(plan.target - plan.entry) / dist : null;
+      calc.plan = { ...plan, size };
+      const rows = [
+        ['Размер позиции', fmtSize(size, c.sym)],
+        ['Сумма позиции', fmtUsd(notional)],
+        ['Убыток при стопе', fmtUsd(-riskUsd) + ' · ' + risk.toLocaleString('ru-RU') + ' %'],
+        ...(hasTarget ? [['Прибыль при цели', fmtUsd(size * Math.abs(plan.target - plan.entry), true)], ['Прибыль к риску', '1 : ' + rr.toLocaleString('ru-RU', { maximumFractionDigits:1 })]] : []),
+        ['Плечо', leverage > 1 ? '×' + leverage.toLocaleString('ru-RU', { maximumFractionDigits:1 }) : 'не нужно']
+      ];
+      out.replaceChildren(...rows.flatMap(([k, v]) => [Object.assign(document.createElement('dt'), { textContent:k }), Object.assign(document.createElement('dd'), { textContent:v })]));
+      out.hidden = false;
+      const warnings = [
+        risk > 2 && 'Риск больше 2 % депозита на сделку: несколько стопов подряд сильно ударят по счёту.',
+        leverage > 1 && 'Позиция больше депозита — понадобится плечо ×' + Math.ceil(leverage) + '. Убыток при стопе тот же, но цена ликвидации ближе: убедитесь, что стоп сработает раньше неё.',
+        hasTarget && rr < 1.5 && 'Цель ближе полутора рисков — такие сделки окупаются только при высоком проценте удачных.'
+      ].filter(Boolean);
+      warn.replaceChildren(...warnings.map(t => Object.assign(document.createElement('p'), { className:'warn', textContent:t })));
+      drawChart(c);
+    }
+    $('calc').addEventListener('input', e => { if(e.target.name === 'cSide'){ const c = calcCoin(); if(c) suggestPlan(c); } else updateCalc(); });
+    $('cReset').addEventListener('click', () => { const c = calcCoin(); if(c) suggestPlan(c); });
+    $('calc').addEventListener('submit', e => {
+      e.preventDefault();
+      const c = calcCoin();
+      if(!c || !calc.plan) return;
+      addTrade({ sym:c.sym, ...calc.plan, signal:c.a.label, tf:trade.tf });
+      toast('Сделка записана в дневник');
+    });
+
+    /* ---------- Trade journal ---------- */
+    function readJournal(){ try{ const j = JSON.parse(store.get(LS_JOURNAL)); return Array.isArray(j) ? j : []; }catch(e){ return []; } }
+    function writeJournal(list){ store.set(LS_JOURNAL, JSON.stringify(list)); if(activeTab() === 'journal') renderJournal(); }
+    function addTrade(t){
+      const clean = { id:Date.now().toString(36) + Math.random().toString(36).slice(2, 6), sym:t.sym, side:t.side, entry:t.entry, stop:t.stop,
+        target:Number.isFinite(t.target) ? t.target : null, size:t.size, openedAt:Date.now(), signal:t.signal || '', tf:t.tf || '', exit:null, closedAt:null };
+      writeJournal([clean, ...readJournal()]);
+    }
+    const pnlOf = (t, exit) => (exit - t.entry) * t.size * (t.side === 'long' ? 1 : -1);
+    const riskOf = t => Math.abs(t.entry - t.stop) * t.size;
+    const priceOf = sym => { const c = trade && trade.coins.find(x => x.sym === sym); return c ? c.price : null; };
+    const fmtDate = t => new Date(t).toLocaleString('ru-RU', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
+
+    function renderJournal(){
+      const list = readJournal();
+      const open = list.filter(t => t.exit === null);
+      const closed = list.filter(t => t.exit !== null).sort((a, b) => b.closedAt - a.closedAt);
+      const n = closed.length, results = closed.map(t => pnlOf(t, t.exit));
+      const wins = results.filter(v => v > 0).length, total = results.reduce((a, b) => a + b, 0);
+      const avgR = n ? closed.reduce((a, t, i) => a + results[i] / riskOf(t), 0) / n : 0;
+      const tile = (label, value) => { const d = document.createElement('div'); d.className = 'tile'; d.append(Object.assign(document.createElement('span'), { textContent:label }), Object.assign(document.createElement('b'), { textContent:value })); return d; };
+      $('jStats').replaceChildren(
+        tile('Закрыто сделок', String(n) + (open.length ? ' · открыто ' + open.length : '')),
+        tile('Прибыльных', n ? Math.round(wins / n * 100) + ' %' : '—'),
+        tile('Итог', n ? fmtUsd(total, true) : '—'),
+        tile('В среднем на сделку', n ? fmtR(avgR) : '—')
+      );
+      $('jEmpty').hidden = list.length > 0;
+      $('jOpenTitle').hidden = !open.length; $('jClosedTitle').hidden = !closed.length;
+      $('jOpen').replaceChildren(...open.map(t => tradeCard(t, false)));
+      $('jClosed').replaceChildren(...closed.map(t => tradeCard(t, true)));
+    }
+    function tradeCard(t, isClosed){
+      const card = document.createElement('article'); card.className = 'card trade-row';
+      const line = (cls, text) => Object.assign(document.createElement('div'), { className:cls, textContent:text });
+      const head = document.createElement('div'); head.className = 'tr-head';
+      head.append(Object.assign(document.createElement('b'), { textContent:t.sym + ' · ' + sideName(t.side) }), Object.assign(document.createElement('span'), { textContent:fmtDate(t.openedAt) }));
+      card.append(head,
+        line('tr-line', 'Вход ' + fmtPrice(t.entry) + ' · стоп ' + fmtPrice(t.stop) + (t.target !== null ? ' · цель ' + fmtPrice(t.target) : '')),
+        line('tr-line', fmtSize(t.size, t.sym) + ' · риск ' + fmtUsd(riskOf(t)) + (t.signal ? ' · сигнал «' + t.signal + '»' : '')));
+      const exit = isClosed ? t.exit : priceOf(t.sym);
+      if(exit !== null){
+        const pnl = pnlOf(t, exit);
+        card.append(line('tr-result', (isClosed ? 'Выход ' + fmtPrice(exit) + ' · ' + fmtDate(t.closedAt) : 'Сейчас ' + fmtPrice(exit)) + ' · ' + fmtUsd(pnl, true) + ' · ' + fmtR(pnl / riskOf(t))));
+      }
+      const row = document.createElement('div'); row.className = 'row';
+      if(!isClosed){ const b = document.createElement('button'); b.className = 'btn small primary'; b.textContent = 'Закрыть'; b.addEventListener('click', () => openClose(t.id)); row.append(b); }
+      const del = document.createElement('button'); del.className = 'btn small'; del.textContent = 'Удалить';
+      let armed = null;
+      del.addEventListener('click', () => {
+        if(!armed){ del.textContent = 'Точно удалить?'; armed = setTimeout(() => { armed = null; del.textContent = 'Удалить'; }, 3000); return; }
+        clearTimeout(armed);
+        writeJournal(readJournal().filter(x => x.id !== t.id));
+        toast('Сделка удалена');
+      });
+      row.append(del);
+      card.append(row);
+      return card;
+    }
+
+    let closing = null; // trade being closed
+    function openClose(id){
+      closing = readJournal().find(t => t.id === id);
+      if(!closing) return;
+      const now = priceOf(closing.sym);
+      $('closeTitle').textContent = 'Закрыть ' + closing.sym + ' · ' + sideName(closing.side);
+      $('closeInfo').textContent = 'Вход ' + fmtPrice(closing.entry) + ', ' + fmtSize(closing.size, closing.sym) + '.';
+      $('closeExit').value = toInput(now !== null ? now : closing.entry);
+      $('closeForm').querySelector('[data-fill=target]').hidden = closing.target === null;
+      $('closeForm').querySelector('[data-fill=now]').hidden = now === null;
+      updateClose();
+      openLayer($('closeSheet'));
+    }
+    function updateClose(){
+      const exit = num($('closeExit').value), ok = exit > 0;
+      $('closeError').textContent = ok ? '' : 'Укажите цену выхода.'; $('closeError').hidden = ok;
+      $('closeOut').hidden = !ok;
+      if(!ok) return;
+      const pnl = pnlOf(closing, exit);
+      $('closeOut').replaceChildren(...[['Результат', fmtUsd(pnl, true)], ['В рисках', fmtR(pnl / riskOf(closing))]].flatMap(([k, v]) => [Object.assign(document.createElement('dt'), { textContent:k }), Object.assign(document.createElement('dd'), { textContent:v })]));
+    }
+    $('closeExit').addEventListener('input', updateClose);
+    $('closeForm').addEventListener('click', e => {
+      const fill = e.target.dataset && e.target.dataset.fill;
+      if(!fill) return;
+      $('closeExit').value = toInput(fill === 'stop' ? closing.stop : fill === 'target' ? closing.target : priceOf(closing.sym));
+      updateClose();
+    });
+    $('closeForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const exit = num($('closeExit').value);
+      if(!(exit > 0)){ updateClose(); $('closeExit').focus(); return; }
+      const pnl = pnlOf(closing, exit);
+      writeJournal(readJournal().map(t => t.id === closing.id ? { ...t, exit, closedAt:Date.now() } : t));
+      closeLayer();
+      toast('Сделка закрыта: ' + fmtUsd(pnl, true));
+    });
+
+    $('aCoin').replaceChildren(...COINS.map(c => new Option(c.sym + ' · ' + c.name, c.sym)));
+    $('aCoin').addEventListener('change', () => { const p = priceOf($('aCoin').value); if(p !== null) $('aEntry').value = toInput(p); });
+    $('jAdd').addEventListener('click', () => {
+      $('addForm').reset();
+      $('addError').hidden = true;
+      const p = priceOf($('aCoin').value);
+      if(p !== null) $('aEntry').value = toInput(p);
+      openLayer($('addSheet'));
+    });
+    $('addForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const t = { sym:$('aCoin').value, side:radio('aSide'), entry:num($('aEntry').value), stop:num($('aStop').value), target:num($('aTarget').value), size:num($('aSize').value) };
+      const error = !(t.size > 0) ? 'Укажите количество монет.' : checkPlan(t);
+      $('addError').textContent = error; $('addError').hidden = !error;
+      if(error) return;
+      addTrade(t);
+      closeLayer();
+      toast('Сделка добавлена');
+    });
+
     /* ---------- Tabs ---------- */
     function setTab(tab){
       document.body.dataset.tab = tab;
       store.set(LS_TAB, tab);
       document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
-      $('btnRefresh').classList.toggle('busy', busy[tab]);
+      $('btnRefresh').classList.toggle('busy', busy[busyKey(tab)]);
       window.scrollTo(0, 0);
-      if(tab === 'trade' && (!trade || trade.tf !== $('tfSelect').value || Date.now() - trade.at > 60000)) loadTrade();
+      if(tab === 'journal') renderJournal();
+      if(tab !== 'news' && (!trade || trade.tf !== $('tfSelect').value || Date.now() - trade.at > 60000)) loadTrade();
     }
     document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
     $('tfSelect').addEventListener('change', e => { store.set(LS_TF, e.target.value); loadTrade(); });
     $('tradeRetry').addEventListener('click', loadTrade);
     // Prices refresh every minute while the tab is on screen
-    setInterval(() => { if(activeTab() === 'trade' && !document.hidden && !busy.trade) loadTrade(); }, 60000);
+    setInterval(() => { if(activeTab() !== 'news' && !document.hidden && !busy.trade) loadTrade(); }, 60000);
 
     if(tg()) initTelegram(); else $('tgSdk').addEventListener('load', initTelegram);
     $('sourceSelect').addEventListener('change', e => selectSource(e.target.value));
-    $('btnRefresh').addEventListener('click', () => activeTab() === 'trade' ? loadTrade() : load());
+    $('btnRefresh').addEventListener('click', () => activeTab() === 'news' ? load() : loadTrade());
     $('noticeRetry').addEventListener('click', () => load());
     $('btnLoadMore').addEventListener('click', () => { const [first] = renderMore(); if(first) first.querySelector('.ttl').focus({ preventScroll:true }); });
     store.del('tg_minapp_last_v1'); // pre-v2 cache: one list shared by all sources
     if(TIMEFRAMES[store.get(LS_TF)]) $('tfSelect').value = store.get(LS_TF);
     selectSource(store.get(LS_SRC));
-    setTab(store.get(LS_TAB) === 'trade' ? 'trade' : 'news');
+    setTab(['trade','journal'].includes(store.get(LS_TAB)) ? store.get(LS_TAB) : 'news');
   </script>
 </body>
 </html>

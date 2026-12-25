@@ -1327,7 +1327,7 @@
       $('coinPrice').textContent = fmtPrice(c.price);
       $('coinChange').textContent = fmtChange(c.change);
       setBadge($('coinBadge'), c.a);
-      $('coinBadge').textContent = c.a.label + ' · ' + (c.a.score > 0 ? '+' : '') + c.a.score + ' из ' + c.a.votes.length;
+      $('coinBadge').textContent = c.a.label + ' · ' + (c.a.score > 0 ? '+' : c.a.score < 0 ? '−' : '') + Math.abs(c.a.score) + ' из ' + c.a.votes.length;
       $('coinLink').href = 'https://www.binance.com/ru/trade/' + c.sym + '_USDT';
       if(first) initCalc(c);
       drawChart(c);

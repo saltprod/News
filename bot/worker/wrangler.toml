@@ -3,11 +3,12 @@
 name = "cryptotradr-bot"
 main = "src/index.js"
 compatibility_date = "2026-05-01"
+compatibility_flags = ["nodejs_compat"] # @ton/core uses Buffer
 workers_dev = true
 
 [vars]
 APP_URL = "https://saltprod.github.io/News/"
-APP_VERSION = "2026-12-26-broadcast1" # added to button links so Telegram can't show a cached old page
+APP_VERSION = "2026-12-26-wallet1" # added to button links so Telegram can't show a cached old page
 ALLOWED_ORIGINS = "https://saltprod.github.io"
 TG_API = "https://api.telegram.org"
 

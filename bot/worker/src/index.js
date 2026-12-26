@@ -5,8 +5,11 @@
 //   GET  /api/admin/users, /api/admin/messages?user=ID   admin panel data
 //   POST /api/invoice, /api/trial                       buy the Trader plan for Stars, or start the free trial
 //   GET  /api/admin/money, POST /api/admin/{plan,grant,revoke,cancel,refund}   money and access, owner only
+//   POST /api/wallet, /api/swap/quote, /api/swap/sent  TON wallet (TON Connect) and STON.fi swaps signed by the user
 //   POST /api/admin/broadcast (multipart), /api/admin/broadcast/send; GET /api/admin/broadcasts   messages to everyone
 // The Mini App proves who it is with Telegram's signed initData ("Authorization: tma <initData>").
+
+import { buildSwap, parseWallet, SwapError, TOKENS, tokenList } from './swap.js';
 
 const enc = new TextEncoder();
 const MAX_AUTH_AGE = 24 * 3600; // seconds an initData stays valid
@@ -271,6 +274,11 @@ async function notifyOwner(env, html, extra = {}) {
   });
 }
 
+async function getSettings(env) {
+  const { results } = await env.DB.prepare('SELECT key, value FROM settings').all();
+  return Object.fromEntries(results.map(r => [r.key, r.value]));
+}
+
 /* ---------- Broadcasts ---------- */
 const BATCH = 20; // per request: the free plan allows 50 outgoing requests, Telegram ~30 messages a second
 const AUDIENCE = {
@@ -402,6 +410,39 @@ async function api(req, env, ctx, url) {
     }));
     return json(await accessOf(env, user.id), 200, h);
   }
+  if (url.pathname === '/api/wallet' && req.method === 'POST') {
+    const body = await req.json().catch(() => ({}));
+    let wallet = null;
+    if (body.address) { try { wallet = parseWallet(body.address).toString({ bounceable: false }); } catch (e) { return json({ error: e.message }, 400, h); } }
+    await touchUser(env, user, 'open');
+    await env.DB.prepare('UPDATE users SET wallet = ?, wallet_at = ? WHERE id = ?').bind(wallet, wallet ? now() : null, user.id).run();
+    return json({ ok: true }, 200, h);
+  }
+  if (url.pathname === '/api/swap/tokens') return json({ tokens: tokenList() }, 200, h);
+  if (url.pathname === '/api/swap/quote' && req.method === 'POST') {
+    const body = await req.json().catch(() => ({}));
+    const settings = await getSettings(env);
+    try {
+      const q = await buildSwap({ ...body, referral: settings.referral_wallet || null, feeBps: Number(settings.swap_fee_bps || 0) });
+      return json(q, 200, h);
+    } catch (e) {
+      if (e instanceof SwapError) return json({ error: e.message }, 400, h);
+      console.error('swap quote', e);
+      return json({ error: 'Не удалось рассчитать обмен, попробуйте ещё раз' }, 502, h);
+    }
+  }
+  if (url.pathname === '/api/swap/sent' && req.method === 'POST') {
+    // What the app sent for signing: for the owner's statistics (the chain is the source of truth)
+    const b = await req.json().catch(() => ({}));
+    const sym = x => TOKENS.some(t => t.sym === x) ? x : null;
+    let wallet;
+    try { wallet = parseWallet(b.wallet).toString({ bounceable: false }); } catch { return json({ error: 'bad wallet' }, 400, h); }
+    if (!sym(b.offer) || !sym(b.ask) || !/^\d{1,40}$/.test(b.offerUnits || '') || !/^\d{1,40}$/.test(b.askUnits || '')) return json({ error: 'bad swap' }, 400, h);
+    const usd = Number(b.usd);
+    await env.DB.prepare('INSERT INTO swaps (user_id, wallet, offer, ask, offer_units, ask_units, usd, fee_bps, router, date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(user.id, wallet, b.offer, b.ask, b.offerUnits, b.askUnits, Number.isFinite(usd) && usd >= 0 && usd < 1e9 ? usd : null, Math.min(100, Math.max(0, Number(b.feeBps) | 0)), String(b.router || '').slice(0, 8), now()).run();
+    return json({ ok: true }, 200, h);
+  }
   if (url.pathname === '/api/invoice' && req.method === 'POST') {
     const res = await createInvoice(env, user.id);
     return res.ok ? json({ url: res.result }, 200, h) : json({ error: 'invoice failed' }, 502, h);
@@ -455,11 +496,16 @@ async function api(req, env, ctx, url) {
       getPlan(env),
     ]);
     const bal = await tg(env, 'getMyStarBalance', {});
+    const swaps = await env.DB.prepare(
+      `SELECT COUNT(*) AS n, COUNT(DISTINCT user_id) AS people, COALESCE(SUM(usd), 0) AS usd, COALESCE(SUM(usd * fee_bps / 10000.0), 0) AS fee
+       FROM swaps WHERE date > ?`).bind(t - 30 * DAY).first();
+    const wallets = await env.DB.prepare('SELECT COUNT(*) AS n FROM users WHERE wallet IS NOT NULL').first();
     return json({
       revenue7: d7.s, revenue30: d30.s, revenueAll: all.s, payments30: d30.n,
       activeSubs: subs.n || 0, canceledSubs: subs.canceled || 0, activeTrials: trials.n || 0, renewals30: renewals.n || 0,
       trials: conv.trials || 0, trialsPaid: conv.paid || 0,
       balance: bal.ok ? bal.result.amount : null, recent: recent.results, plan,
+      swaps30: swaps, wallets: wallets.n, settings: await getSettings(env),
     }, 200, h);
   }
   return json({ error: 'not found' }, 404, h);
@@ -469,6 +515,19 @@ async function adminAction(env, path, body, h) {
   if (path === '/api/admin/broadcast/send') return sendBroadcastBatch(env, Number(body.id), h);
   const userId = Number(body.user);
   const needUser = () => Number.isSafeInteger(userId) && userId > 0;
+  if (path === '/api/admin/settings') {
+    const fee = Number(body.swap_fee_bps);
+    if (!Number.isInteger(fee) || fee < 0 || fee > 100) return json({ error: 'Комиссия — от 0 до 100 б.п. (1 %)' }, 400, h);
+    let wallet = null;
+    if (body.referral_wallet) { try { wallet = parseWallet(body.referral_wallet).toString({ bounceable: false }); } catch { return json({ error: 'Неверный адрес кошелька' }, 400, h); } }
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO settings (key, value) VALUES ('swap_fee_bps', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(String(fee)),
+      wallet
+        ? env.DB.prepare("INSERT INTO settings (key, value) VALUES ('referral_wallet', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(wallet)
+        : env.DB.prepare("DELETE FROM settings WHERE key = 'referral_wallet'"),
+    ]);
+    return json({ settings: await getSettings(env) }, 200, h);
+  }
   if (path === '/api/admin/plan') {
     const price = Number(body.price), trial = Number(body.trial_days);
     if (!Number.isInteger(price) || price < 1 || price > 10000) return json({ error: 'Цена — от 1 до 10 000 звёзд' }, 400, h);

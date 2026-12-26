@@ -51,6 +51,7 @@
     body:not([data-tab=trade]) .trade-only, body:not([data-tab=journal]) .journal-only, body[data-tab=trade] .news-only, body[data-tab=journal] .news-only{display:none !important}
     body[data-tab=journal] .not-journal{display:none !important}
     body:not([data-tab=admin]) .admin-only, body[data-tab=admin] .news-only, body[data-tab=admin] .not-journal{display:none !important}
+    body:not([data-tab=wallet]) .wallet-only, body[data-tab=wallet] .news-only, body[data-tab=wallet] .not-journal{display:none !important}
     .u-row .tr-line.u-last{overflow:hidden;color:var(--text);text-overflow:ellipsis;white-space:nowrap}
     .u-row{cursor:pointer;padding-bottom:12px}
     .u-badge{margin-left:6px;padding:1px 7px;border-radius:999px;background:rgba(31,111,224,.28);color:#cfe0ff;font-size:12px;font-weight:600}
@@ -98,6 +99,44 @@
     #bcStep2{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
     .bc-progress{height:6px;margin:10px 0 4px;border-radius:999px;background:var(--raised);overflow:hidden}
     .bc-progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+
+    /* Wallet (TON Connect) and swap (STON.fi) */
+    .w-hero{padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+    .w-addr{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;color:var(--muted);font-size:13px}
+    .w-addr > span{display:flex;align-items:center;gap:6px;white-space:nowrap}
+    .w-addr code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--text)}
+    .w-total{margin:6px 0 0;font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+    .w-total small{display:block;color:var(--muted);font-size:13px;font-weight:500}
+    .tok{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+    .tok:last-child{border-bottom:0}
+    .tok img,.tok .ph{flex:none;width:36px;height:36px;border-radius:50%;background:var(--raised);object-fit:cover}
+    .tok .nm{flex:1;min-width:0}
+    .tok .nm b{display:block;font-size:15px}
+    .tok .nm span{color:var(--muted);font-size:12px}
+    .tok .am{text-align:right;font-variant-numeric:tabular-nums}
+    .tok .am b{display:block;font-size:15px;font-weight:600}
+    .tok .am span{color:var(--muted);font-size:12px}
+    .swap{padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+    .sw-side{padding:10px 12px;border-radius:12px;background:var(--raised)}
+    .sw-side .lbl{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}
+    .sw-row{display:flex;align-items:center;gap:8px;margin-top:4px}
+    .sw-row select{flex:none;width:auto;min-width:96px;font-weight:600}
+    .sw-row input,.sw-row output{flex:1;min-width:0;border:0;background:none;color:var(--text);font-size:22px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums;outline:none}
+    .sw-row output{color:var(--muted)}
+    .sw-flip{display:grid;place-items:center;width:36px;height:36px;margin:-6px auto;position:relative;z-index:1;border:3px solid var(--surface);border-radius:50%;background:var(--raised);color:var(--text);padding:0}
+    .sw-max{border:0;background:none;color:var(--link);font-size:12px;padding:0}
+    .sw-quote{margin:10px 0 0;font-size:13px}
+    .sw-quote div{display:flex;justify-content:space-between;gap:8px;padding:3px 0;color:var(--muted)}
+    .sw-quote b{color:var(--text);font-weight:500;font-variant-numeric:tabular-nums}
+    .sw-quote .warn b{color:var(--danger)}
+    .swap .btn.primary{width:100%;margin-top:12px}
+    .ev{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+    .ev:last-child{border-bottom:0}
+    .ev i{flex:none;font-style:normal;width:24px;text-align:center}
+    .ev div{flex:1;min-width:0}
+    .ev small{display:block;color:var(--muted);font-size:12px}
+    .ev .amt{flex:none;text-align:right;font-variant-numeric:tabular-nums}
+    .ev .in{color:#4bd6a5}
     .big-title{margin:0;font-size:19px;font-weight:650;line-height:32px}
 
     /* Bottom tabs */
@@ -261,6 +300,10 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </div>
         </div>
+        <div class="heading wallet-only">
+          <h1>Сеть TON</h1>
+          <p class="big-title">Кошелёк</p>
+        </div>
         <div class="heading admin-only">
           <h1>Только для вас</h1>
           <p class="big-title">Пользователи бота</p>
@@ -332,6 +375,47 @@
       </div>
     </main>
 
+    <main class="wrap wallet-only">
+      <div id="wConnect" class="empty" hidden>
+        <strong>Подключите кошелёк</strong>
+        <p>Баланс, история и обмен токенов прямо здесь. Подойдёт кошелёк в Telegram, Tonkeeper, MyTonWallet и другие кошельки сети TON.</p>
+        <button id="wConnectBtn" class="btn primary">Подключить кошелёк</button>
+        <p class="hint">Приложение видит только адрес и публичные данные блокчейна. Каждый перевод или обмен вы подтверждаете в своём кошельке — без этого ничего не спишется.</p>
+      </div>
+      <div id="wLoading" class="empty"><strong>Загружаю…</strong></div>
+      <div id="wBox" hidden>
+        <div class="w-hero">
+          <div class="w-addr"><span>Кошелёк <code id="wAddr"></code></span><span><button id="wCopy" class="btn small">Копировать</button> <button id="wOff" class="btn small">Отключить</button></span></div>
+          <p class="w-total"><span id="wTotal">—</span><small id="wTotalSub"></small></p>
+        </div>
+        <div id="wNotice" class="notice" hidden style="margin-top:12px"><span id="wNoticeText"></span><button id="wRetry" class="btn small">Повторить</button></div>
+
+        <h2 class="section">Обмен</h2>
+        <form class="swap" id="swapForm" novalidate>
+          <div class="sw-side">
+            <div class="lbl"><span>Отдаёте</span><span>Баланс: <span id="swFromBal">—</span> <button type="button" class="sw-max" id="swMax">Макс</button></span></div>
+            <div class="sw-row"><select id="swFrom" class="field" aria-label="Что отдаёте"></select><input id="swAmount" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Сумма" /></div>
+          </div>
+          <button type="button" class="sw-flip" id="swFlip" aria-label="Поменять местами"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg></button>
+          <div class="sw-side">
+            <div class="lbl"><span>Получаете</span><span>Баланс: <span id="swToBal">—</span></span></div>
+            <div class="sw-row"><select id="swTo" class="field" aria-label="Что получаете"></select><output id="swOut">0</output></div>
+          </div>
+          <div id="swQuote" class="sw-quote" aria-live="polite"></div>
+          <p id="swError" class="error" role="alert" hidden></p>
+          <button id="swGo" class="btn primary" disabled>Введите сумму</button>
+          <p class="hint">Обмен через STON.fi — децентрализованную биржу сети TON. Подтверждаете в своём кошельке, токены придут на него же примерно через 30 секунд. Курс может измениться; если он ухудшится больше чем на 1 %, обмен не состоится и средства вернутся.</p>
+        </form>
+
+        <h2 class="section">Токены</h2>
+        <div id="wTokens"></div>
+        <button id="wShowAll" class="btn small" hidden></button>
+        <h2 class="section">История</h2>
+        <div id="wEvents"></div>
+        <p class="hint">Данные блокчейна — TonAPI. <a id="wExplorer" target="_blank" rel="noopener noreferrer">Открыть в обозревателе</a></p>
+      </div>
+    </main>
+
     <main class="wrap admin-only">
       <div id="aStats" class="stat-tiles"></div>
       <div id="aNotice" class="notice" hidden><span id="aNoticeText"></span><button id="aRetry" class="btn small">Повторить</button></div>
@@ -374,6 +458,18 @@
         <p id="planError" class="error" role="alert" hidden></p>
         <p class="hint">Новая цена действует для новых счетов; уже оформленные подписки продлеваются по старой.</p>
       </div>
+      <div class="acc-box">
+        <strong>Комиссия с обменов</strong>
+        <form id="feeForm" novalidate>
+          <div class="plan-form" style="grid-template-columns:1fr auto">
+            <label>Ваш кошелёк для комиссий<input id="feeWallet" class="field" autocomplete="off" spellcheck="false" placeholder="UQ…" /></label>
+            <label>Комиссия, б.п.<input id="feeBps" class="field" inputmode="numeric" autocomplete="off" style="width:90px" /></label>
+          </div>
+          <div class="row"><button class="btn primary">Сохранить</button><button type="button" id="feeMine" class="btn" hidden>Подставить подключённый</button></div>
+        </form>
+        <p id="feeError" class="error" role="alert" hidden></p>
+        <p class="hint">100 б.п. = 1 % (максимум STON.fi). Комиссия берётся с обменов через новые пулы STON.fi и копится в их хранилище на ваш адрес; без кошелька обмены идут без комиссии.</p>
+      </div>
       <h2 class="section" id="mPaysTitle">Последние платежи</h2>
       <div id="mPays"></div>
       <h2 class="section">Люди</h2>
@@ -393,6 +489,10 @@
       <button class="tab" role="tab" data-tab="journal" aria-selected="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6z"/><path d="M6 3a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2"/><path d="M10 8h5M10 12h5"/></svg>
         Дневник
+      </button>
+      <button class="tab" role="tab" data-tab="wallet" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h12v4"/><path d="M4 7v11a2 2 0 0 0 2 2h14V9H6a2 2 0 0 1-2-2z"/><circle cx="16" cy="14.5" r="1.2" fill="currentColor"/></svg>
+        Кошелёк
       </button>
       <button class="tab" role="tab" data-tab="admin" aria-selected="false" hidden>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/><circle cx="12" cy="10" r="2.5"/><path d="M8.5 16a4 4 0 0 1 7 0"/></svg>
@@ -574,7 +674,7 @@
           <p class="hint">Копии лент для чтения, когда источник не отвечает.</p>
           <button id="clearCache" class="btn">Очистить</button>
         </div>
-        <p class="hint">Версия от 26 декабря 2026 (рассылка с картинкой). Если видите старую — закройте приложение и откройте снова.</p>
+        <p class="hint">Версия от 26 декабря 2026 (кошелёк TON и обмен). Если видите старую — закройте приложение и откройте снова.</p>
       </div>
     </div>
   </div>
@@ -585,8 +685,8 @@
     'use strict';
     const $ = id => document.getElementById(id);
     const activeTab = () => ['trade','journal'].includes(document.body.dataset.tab) ? document.body.dataset.tab : 'news';
-    const busy = { news:false, trade:false, admin:false };
-    const busyKey = tab => tab === 'news' || tab === 'admin' ? tab : 'trade'; // the journal shows market prices too
+    const busy = { news:false, trade:false, admin:false, wallet:false };
+    const busyKey = tab => tab === 'news' || tab === 'admin' || tab === 'wallet' ? tab : 'trade'; // the journal shows market prices too
     function setBusy(tab, on){ busy[tab] = on; $('btnRefresh').classList.toggle('busy', busy[busyKey(activeTab())]); }
     const tg = () => window.Telegram && window.Telegram.WebApp;
     // Outside Telegram the SDK still defines WebApp, but reports platform "unknown".
@@ -2084,8 +2184,13 @@
         tile('Активных подписок', String(m.activeSubs) + (m.canceledSubs ? ' · отменено ' + m.canceledSubs : '')),
         tile('Пробных сейчас', String(m.activeTrials)),
         tile('Пробный → оплата', m.trials ? Math.round(m.trialsPaid / m.trials * 100) + ' % (' + m.trialsPaid + ' из ' + m.trials + ')' : '—'),
-        tile('Баланс бота', m.balance === null ? '—' : m.balance + ' ⭐')
+        tile('Баланс бота', m.balance === null ? '—' : m.balance + ' ⭐'),
+        tile('Кошельков подключено', String(m.wallets || 0)),
+        tile('Обменов за 30 дней', (m.swaps30?.n || 0) + (m.swaps30?.usd ? ' · ' + fmtUsd2(m.swaps30.usd) : '')),
+        tile('Комиссия с обменов ≈', m.swaps30?.fee ? fmtUsd2(m.swaps30.fee) : '—')
       );
+      if(document.activeElement !== $('feeWallet')) $('feeWallet').value = m.settings?.referral_wallet || '';
+      if(document.activeElement !== $('feeBps')) $('feeBps').value = m.settings?.swap_fee_bps ?? 50;
       if(document.activeElement !== $('planPrice')) $('planPrice').value = m.plan.price;
       if(document.activeElement !== $('planTrial')) $('planTrial').value = m.plan.trial_days;
       $('mPaysTitle').hidden = !m.recent.length;
@@ -2216,6 +2321,15 @@
       }catch(e){}
     }
 
+    $('feeMine').addEventListener('click', () => { if(walletAddr) $('feeWallet').value = walletAddr; });
+    $('feeForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      $('feeError').hidden = true;
+      try{
+        await serverCall('/api/admin/settings', { referral_wallet:$('feeWallet').value.trim(), swap_fee_bps:Number($('feeBps').value) });
+        toast('Комиссия сохранена'); loadAdmin();
+      }catch(err){ $('feeError').textContent = err.message; $('feeError').hidden = false; }
+    });
     $('planForm').addEventListener('submit', async e => {
       e.preventDefault();
       $('planError').hidden = true;
@@ -2249,7 +2363,7 @@
     async function openUser(u){
       $('uTitle').textContent = userName(u);
       const fmt = sec => new Date(sec * 1000).toLocaleString('ru-RU', { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
-      $('uMeta').textContent = [u.username ? '@' + u.username : null, 'id ' + u.id, u.language ? 'язык ' + u.language : null, u.is_premium ? 'Premium' : null, 'впервые ' + fmt(u.first_seen)].filter(Boolean).join(' · ');
+      $('uMeta').textContent = [u.username ? '@' + u.username : null, 'id ' + u.id, u.language ? 'язык ' + u.language : null, u.is_premium ? 'Premium' : null, u.wallet ? 'кошелёк ' + u.wallet.slice(0, 4) + '…' + u.wallet.slice(-4) : null, 'впервые ' + fmt(u.first_seen)].filter(Boolean).join(' · ');
       $('uLink').href = u.username ? 'https://t.me/' + u.username : 'tg://user?id=' + u.id;
       $('uLink').hidden = !u.username; // a profile without a username can't be opened by link
       userOpen = u;
@@ -2287,6 +2401,261 @@
     $('aRetry').addEventListener('click', loadAdmin);
     $('uLink').addEventListener('click', e => { if(inTelegram()){ e.preventDefault(); tg().openTelegramLink($('uLink').href); } });
 
+    /* ---------- Wallet: TON Connect + TonAPI, swaps on STON.fi signed in the user's wallet ---------- */
+    const APP_URL = 'https://saltprod.github.io/News/';
+    const TONAPI = 'https://tonapi.io';
+    let tonUI = null, tonUILoading = null, walletAddr = null, walletData = null, swapTokens = null, showAllTokens = false;
+    function loadTonConnect(){
+      if(tonUILoading) return tonUILoading;
+      tonUILoading = new Promise((resolve, reject) => {
+        const sc = document.createElement('script');
+        sc.src = 'vendor/tonconnect-ui-6.2.2.min.js'; // pinned copy of @tonconnect/ui 6.2.2, served with the app
+        sc.onload = () => {
+          try{
+            tonUI = new window.TON_CONNECT_UI.TonConnectUI({
+              manifestUrl: APP_URL + 'tonconnect-manifest.json',
+              language: 'ru',
+              uiPreferences: { theme: 'DARK' },
+              actionsConfiguration: { twaReturnUrl: 'https://t.me/Cryptotradr_bot?startapp=wallet' },
+            });
+            tonUI.onStatusChange(w => setWallet(w ? window.TON_CONNECT_UI.toUserFriendlyAddress(w.account.address, w.account.chain === '-3') : null));
+            tonUI.connectionRestored.then(restored => { if(!restored) setWallet(null); });
+            resolve(tonUI);
+          }catch(e){ reject(e); }
+        };
+        sc.onerror = () => { tonUILoading = null; reject(new Error('Не удалось загрузить TON Connect')); };
+        document.head.append(sc);
+      });
+      return tonUILoading;
+    }
+    function setWallet(addr){
+      const changed = addr !== walletAddr;
+      walletAddr = addr;
+      $('wLoading').hidden = true;
+      $('wConnect').hidden = !!addr; $('wBox').hidden = !addr;
+      $('feeMine').hidden = !addr;
+      if(!changed) return;
+      walletData = null;
+      if(addr){
+        $('wAddr').textContent = addr.slice(0, 4) + '…' + addr.slice(-4);
+        $('wExplorer').href = 'https://tonviewer.com/' + addr;
+        loadWallet();
+        if(BOT_SERVER && tg() && tg().initData) serverCall('/api/wallet', { address:addr }).catch(() => {});
+      }
+    }
+    async function openWalletTab(){
+      if(!tonUI){ $('wLoading').hidden = false; $('wConnect').hidden = true; $('wBox').hidden = true; }
+      try{ await loadTonConnect(); if(walletAddr) loadWallet(); }
+      catch(e){ $('wLoading').hidden = true; $('wConnect').hidden = false; toast(e.message); }
+    }
+    $('wConnectBtn').addEventListener('click', async () => { try{ await (await loadTonConnect()).openModal(); }catch(e){ toast(e.message); } });
+    $('wOff').addEventListener('click', async () => {
+      try{ await tonUI.disconnect(); }catch(e){}
+      if(BOT_SERVER && tg() && tg().initData) serverCall('/api/wallet', { address:null }).catch(() => {});
+    });
+    $('wCopy').addEventListener('click', () => { navigator.clipboard.writeText(walletAddr).then(() => toast('Адрес скопирован'), () => toast(walletAddr)); });
+    $('wRetry').addEventListener('click', () => loadWallet());
+    $('wShowAll').addEventListener('click', () => { showAllTokens = !showAllTokens; renderWallet(); });
+
+    async function tonapi(path){
+      for(let i = 0; i < 3; i++){
+        const res = await fetch(TONAPI + path);
+        if(res.status === 429){ await new Promise(r => setTimeout(r, 800 * (i + 1))); continue; }
+        if(!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      }
+      throw new Error('429');
+    }
+    const units = (v, dec) => Number(v) / 10 ** dec;
+    const fmtAmount = n => n >= 1000 ? n.toLocaleString('ru-RU', { maximumFractionDigits:0 }) : n >= 1 ? n.toLocaleString('ru-RU', { maximumFractionDigits:4 }) : n.toLocaleString('ru-RU', { maximumSignificantDigits:4 });
+    const fmtUsd2 = n => '$' + n.toLocaleString('ru-RU', { minimumFractionDigits:2, maximumFractionDigits:2 });
+    async function loadWallet(){
+      const addr = walletAddr; if(!addr) return;
+      $('wNotice').hidden = true;
+      $('btnRefresh').classList.add('busy');
+      try{
+        const [acc, jet, rates, ev] = await Promise.all([
+          tonapi('/v2/accounts/' + addr),
+          tonapi('/v2/accounts/' + addr + '/jettons?currencies=usd'),
+          tonapi('/v2/rates?tokens=ton&currencies=usd'),
+          tonapi('/v2/accounts/' + addr + '/events?limit=15').catch(() => ({ events:[] })),
+        ]);
+        if(addr !== walletAddr) return;
+        walletData = { gram: Number(acc.balance || 0), gramUsd: rates.rates?.TON?.prices?.USD || 0, jettons: jet.balances || [], events: ev.events || [], raw: acc.address };
+        renderWallet();
+        initSwap();
+      }catch(e){
+        $('wNoticeText').textContent = 'Не удалось загрузить данные кошелька. Проверьте интернет и повторите.';
+        $('wNotice').hidden = false;
+      }finally{ $('btnRefresh').classList.remove('busy'); }
+    }
+    function tokenRow(img, sym, name, amount, usd){
+      const row = document.createElement('div'); row.className = 'tok';
+      const ph = () => Object.assign(document.createElement('span'), { className:'ph' });
+      let pic = ph();
+      if(img){ pic = Object.assign(document.createElement('img'), { src:img, alt:'', loading:'lazy', referrerPolicy:'no-referrer' }); pic.addEventListener('error', () => pic.replaceWith(ph()), { once:true }); }
+      const nm = document.createElement('div'); nm.className = 'nm';
+      nm.append(Object.assign(document.createElement('b'), { textContent:sym }), Object.assign(document.createElement('span'), { textContent:name }));
+      const am = document.createElement('div'); am.className = 'am';
+      am.append(Object.assign(document.createElement('b'), { textContent:fmtAmount(amount) }), Object.assign(document.createElement('span'), { textContent:usd === null ? '' : fmtUsd2(usd) }));
+      row.append(pic, nm, am);
+      return row;
+    }
+    function renderWallet(){
+      const d = walletData; if(!d) return;
+      const gram = units(d.gram, 9);
+      const list = d.jettons.filter(b => b.jetton.verification !== 'blacklist' && Number(b.balance) > 0).map(b => {
+        const amount = units(b.balance, b.jetton.decimals), price = b.price?.prices?.USD;
+        return { b, amount, usd: price ? amount * price : null, verified: b.jetton.verification === 'whitelist' };
+      }).sort((a, z) => (z.usd || 0) - (a.usd || 0));
+      const verified = list.filter(x => x.verified), others = list.filter(x => !x.verified);
+      const total = gram * d.gramUsd + verified.reduce((a, x) => a + (x.usd || 0), 0);
+      $('wTotal').textContent = fmtUsd2(total);
+      $('wTotalSub').textContent = fmtAmount(gram) + ' GRAM' + (verified.length ? ' и ' + plural(verified.length, 'токен', 'токена', 'токенов') : '');
+      const rows = [tokenRow(swapTokens?.[0]?.image, 'GRAM', 'Gram — монета сети TON', gram, gram * d.gramUsd)];
+      const shown = showAllTokens ? list : verified.slice(0, 30);
+      for(const x of shown) rows.push(tokenRow(x.b.jetton.image, x.b.jetton.symbol, x.b.jetton.name + (x.verified ? '' : ' · не проверен'), x.amount, x.usd));
+      $('wTokens').replaceChildren(...rows);
+      const hidden = list.length - shown.length;
+      $('wShowAll').hidden = !showAllTokens && !hidden;
+      $('wShowAll').textContent = showAllTokens ? 'Свернуть' : 'Показать все (ещё ' + hidden + ')' + (others.length ? ' — среди них непроверенные, часто это спам' : '');
+      renderEvents();
+    }
+    function renderEvents(){
+      const me = walletData.raw;
+      const rows = walletData.events.slice(0, 15).map(e => {
+        const a = e.actions[0] || {}, body = a[a.type] || {};
+        let icon = '•', title = a.simple_preview?.name || a.type, amt = '', incoming = false;
+        if(a.type === 'TonTransfer'){
+          incoming = body.recipient?.address === me; icon = incoming ? '↓' : '↑';
+          title = incoming ? 'Получено' : 'Отправлено'; amt = (incoming ? '+' : '−') + fmtAmount(units(body.amount, 9)) + ' GRAM';
+        }else if(a.type === 'JettonTransfer'){
+          incoming = body.recipient?.address === me; icon = incoming ? '↓' : '↑';
+          title = incoming ? 'Получено' : 'Отправлено'; amt = (incoming ? '+' : '−') + fmtAmount(units(body.amount, body.jetton?.decimals ?? 9)) + ' ' + (body.jetton?.symbol || '');
+        }else if(a.type === 'JettonSwap'){
+          icon = '⇄'; title = 'Обмен';
+          const inSym = body.jetton_master_in?.symbol || 'GRAM', outSym = body.jetton_master_out?.symbol || 'GRAM';
+          const inAmt = body.ton_in ? units(body.ton_in, 9) : units(body.amount_in || 0, body.jetton_master_in?.decimals ?? 9);
+          const outAmt = body.ton_out ? units(body.ton_out, 9) : units(body.amount_out || 0, body.jetton_master_out?.decimals ?? 9);
+          amt = fmtAmount(inAmt) + ' ' + inSym + ' → ' + fmtAmount(outAmt) + ' ' + outSym;
+        }
+        if(e.is_scam) title += ' · спам';
+        const row = document.createElement('div'); row.className = 'ev';
+        const mid = document.createElement('div');
+        mid.append(title + (a.status && a.status !== 'ok' ? ' · не прошло' : '') + (e.in_progress ? ' · в процессе' : ''),
+          Object.assign(document.createElement('small'), { textContent:new Date(e.timestamp * 1000).toLocaleString('ru-RU', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) }));
+        row.append(Object.assign(document.createElement('i'), { textContent:icon }), mid, Object.assign(document.createElement('span'), { className:'amt' + (incoming ? ' in' : ''), textContent:amt }));
+        return row;
+      });
+      $('wEvents').replaceChildren(...(rows.length ? rows : [Object.assign(document.createElement('p'), { className:'hint', textContent:'Операций пока нет.' })]));
+    }
+
+    /* Swap */
+    let quote = null, quoteSeq = 0, quoteTimer = null;
+    async function initSwap(){
+      const canSwap = !!(BOT_SERVER && tg() && tg().initData);
+      $('swapForm').hidden = !canSwap;
+      $('swapForm').previousElementSibling.hidden = !canSwap; // the «Обмен» heading
+      if(!canSwap) return;
+      if(!swapTokens){
+        try{ swapTokens = (await serverGet('/api/swap/tokens')).tokens; }catch(e){ return; }
+        const opts = sel => sel.replaceChildren(...swapTokens.map(t => new Option(t.sym, t.sym)));
+        opts($('swFrom')); opts($('swTo'));
+        $('swFrom').value = 'GRAM'; $('swTo').value = 'USDT';
+        renderWallet(); // GRAM icon
+      }
+      swapBalances();
+    }
+    function balanceOf(sym){
+      if(!walletData || !swapTokens) return null;
+      const t = swapTokens.find(x => x.sym === sym);
+      if(t.sym === 'GRAM') return units(walletData.gram, 9);
+      const j = walletData.jettons.find(b => b.jetton.address === t.raw);
+      return j ? units(j.balance, t.dec) : 0;
+    }
+    function swapBalances(){
+      const fb = balanceOf($('swFrom').value), tb = balanceOf($('swTo').value);
+      $('swFromBal').textContent = fb === null ? '—' : fmtAmount(fb);
+      $('swToBal').textContent = tb === null ? '—' : fmtAmount(tb);
+    }
+    function swapChanged(){
+      swapBalances();
+      quote = null; $('swOut').textContent = '0'; $('swQuote').replaceChildren(); $('swError').hidden = true;
+      const amt = $('swAmount').value.trim();
+      $('swGo').disabled = true;
+      $('swGo').textContent = amt ? 'Считаю курс…' : 'Введите сумму';
+      clearTimeout(quoteTimer);
+      if(amt) quoteTimer = setTimeout(getQuote, 500);
+    }
+    async function getQuote(){
+      const seq = ++quoteSeq;
+      const body = { offer:$('swFrom').value, ask:$('swTo').value, amount:$('swAmount').value.trim(), wallet:walletAddr };
+      try{
+        const q = await serverCall('/api/swap/quote', body);
+        if(seq !== quoteSeq) return;
+        quote = { ...q, at:Date.now() };
+        renderQuote();
+      }catch(e){
+        if(seq !== quoteSeq) return;
+        $('swError').textContent = e.message; $('swError').hidden = false;
+        $('swGo').textContent = 'Обмен недоступен';
+      }
+    }
+    function usdOf(sym, amount){
+      if(!walletData) return null;
+      if(sym === 'GRAM') return amount * walletData.gramUsd;
+      const t = swapTokens.find(x => x.sym === sym), j = walletData.jettons.find(b => b.jetton.address === t.raw);
+      const price = j?.price?.prices?.USD;
+      return price ? amount * price : (sym === 'USDT' ? amount : null);
+    }
+    function renderQuote(){
+      const q = quote;
+      $('swOut').textContent = fmtAmount(Number(q.askAmount));
+      const line = (label, value, warn) => { const d = document.createElement('div'); if(warn) d.className = 'warn'; d.append(label, Object.assign(document.createElement('b'), { textContent:value })); return d; };
+      const rate = Number(q.askAmount) / Number(q.offerAmount);
+      const impact = Math.max(0, q.priceImpact * 100 - q.feeBps / 100); // STON.fi counts the service fee in the impact; it is shown on its own line
+      $('swQuote').replaceChildren(
+        line('Курс', '1 ' + q.offer + ' ≈ ' + fmtAmount(rate) + ' ' + q.ask),
+        line('Получите минимум', fmtAmount(Number(q.minAskAmount)) + ' ' + q.ask),
+        line('Влияние на цену', impact < 0.01 ? '< 0,01 %' : impact.toLocaleString('ru-RU', { maximumFractionDigits:2 }) + ' %', impact > 3),
+        ...(q.feeBps ? [line('Комиссия сервиса', (q.feeBps / 100).toLocaleString('ru-RU') + ' %')] : []),
+        line('Сеть', '≈ ' + Number(q.networkTon).toLocaleString('ru-RU') + ' GRAM, неиспользованное вернётся')
+      );
+      $('swGo').disabled = false;
+      $('swGo').textContent = impact > 3 ? 'Обменять, несмотря на влияние ' + Math.round(impact) + ' %' : 'Обменять ' + q.offerAmount + ' ' + q.offer;
+    }
+    ['swFrom','swTo'].forEach(id => $(id).addEventListener('change', () => {
+      if($('swFrom').value === $('swTo').value){ const other = swapTokens.find(t => t.sym !== $(id).value); $(id === 'swFrom' ? 'swTo' : 'swFrom').value = other.sym; }
+      swapChanged();
+    }));
+    $('swAmount').addEventListener('input', swapChanged);
+    $('swFlip').addEventListener('click', () => { const f = $('swFrom').value; $('swFrom').value = $('swTo').value; $('swTo').value = f; swapChanged(); });
+    $('swMax').addEventListener('click', () => {
+      const b = balanceOf($('swFrom').value); if(b === null) return;
+      const max = $('swFrom').value === 'GRAM' ? Math.max(0, b - 0.4) : b; // leave GRAM for network fees
+      $('swAmount').value = max > 0 ? String(Math.floor(max * 1e6) / 1e6) : '';
+      swapChanged();
+    });
+    $('swapForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      if(!quote || $('swGo').disabled) return;
+      $('swGo').disabled = true;
+      try{
+        if(Date.now() - quote.at > 30000){ await getQuote(); if(!quote) return; } // prices move: refresh an old quote
+        const q = quote;
+        $('swGo').textContent = 'Подтвердите в кошельке…';
+        await tonUI.sendTransaction({ validUntil:q.validUntil, network:'-239', messages:q.messages });
+        serverCall('/api/swap/sent', { wallet:walletAddr, offer:q.offer, ask:q.ask, offerUnits:q.offerUnits, askUnits:q.askUnits, usd:usdOf(q.offer, Number(q.offerAmount)), feeBps:q.feeBps, router:q.router }).catch(() => {});
+        toast('Обмен отправлен — ' + q.ask + ' придут примерно через 30 секунд');
+        $('swAmount').value = ''; swapChanged();
+        setTimeout(loadWallet, 15000); setTimeout(loadWallet, 45000);
+      }catch(err){
+        const msg = String(err && (err.message || err));
+        toast(/reject|отклон|cancel/i.test(msg) ? 'Обмен отменён' : 'Кошелёк не отправил обмен: ' + msg.slice(0, 80));
+        if(quote) renderQuote(); else swapChanged();
+      }
+    });
+
     /* ---------- Tabs ---------- */
     function setTab(tab){
       document.body.dataset.tab = tab;
@@ -2298,17 +2667,18 @@
       if(locked(tab)){ renderPaywall(); return; }
       if(tab === 'journal'){ renderJournal(); syncJournal(); }
       if(tab === 'admin') loadAdmin();
-      if(tab !== 'news' && tab !== 'admin' && (!trade || trade.tf !== $('tfSelect').value || Date.now() - trade.at > 60000)) loadTrade();
+      if(tab === 'wallet') openWalletTab();
+      if(tab !== 'news' && tab !== 'admin' && tab !== 'wallet' && (!trade || trade.tf !== $('tfSelect').value || Date.now() - trade.at > 60000)) loadTrade();
     }
     document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
     $('tfSelect').addEventListener('change', e => { store.set(LS_TF, e.target.value); loadTrade(); });
     $('tradeRetry').addEventListener('click', loadTrade);
     // Prices refresh every minute while the tab is on screen
-    setInterval(() => { if(!['news','admin'].includes(activeTab()) && !locked(activeTab()) && !document.hidden && !busy.trade) loadTrade(); }, 60000);
+    setInterval(() => { if(!['news','admin','wallet'].includes(activeTab()) && !locked(activeTab()) && !document.hidden && !busy.trade) loadTrade(); }, 60000);
 
     if(tg()) initTelegram(); else $('tgSdk').addEventListener('load', initTelegram);
     $('sourceSelect').addEventListener('change', e => selectSource(e.target.value));
-    $('btnRefresh').addEventListener('click', () => activeTab() === 'news' ? load() : activeTab() === 'admin' ? loadAdmin() : locked(activeTab()) ? checkAccess() : loadTrade());
+    $('btnRefresh').addEventListener('click', () => activeTab() === 'news' ? load() : activeTab() === 'admin' ? loadAdmin() : activeTab() === 'wallet' ? loadWallet() : locked(activeTab()) ? checkAccess() : loadTrade());
     $('noticeRetry').addEventListener('click', () => load());
     $('btnLoadMore').addEventListener('click', () => { const [first] = renderMore(); if(first) first.querySelector('.ttl').focus({ preventScroll:true }); });
     store.del('tg_minapp_last_v1'); // pre-v2 cache: one list shared by all sources
@@ -2320,7 +2690,7 @@
     // news | trade | journal | coin_ETH | calc (BTC) | calc_SOL
     // Telegram's WebView can keep an old copy of this page for hours. Compare with the live file
     // and reload once with a fresh URL when a newer build is out.
-    const BUILD = '2026-12-26-broadcast1';
+    const BUILD = '2026-12-26-wallet1';
     (async () => {
       try{
         const res = await fetch(location.pathname + '?build-check=' + Date.now(), { cache:'no-store' });
@@ -2337,7 +2707,7 @@
       const raw = (tg() && tg().initDataUnsafe && tg().initDataUnsafe.start_param)
         || new URLSearchParams(location.hash.slice(1)).get('tgWebAppStartParam')
         || new URLSearchParams(location.search).get('tab') || '';
-      const m = String(raw).match(/^(news|trade|journal|calc|coin|admin)(?:[_-]([a-z]{2,6}))?$/i);
+      const m = String(raw).match(/^(news|trade|journal|calc|coin|admin|wallet)(?:[_-]([a-z]{2,6}))?$/i);
       return m ? { kind:m[1].toLowerCase(), sym:(m[2] || 'BTC').toUpperCase() } : null;
     }
     const target = launchTarget();
@@ -2347,7 +2717,7 @@
       trade = null; // make setTab fetch prices, then pendingCoin opens
       setTab('trade');
     }
-    else setTab(target ? target.kind : ['trade','journal'].includes(store.get(LS_TAB)) ? store.get(LS_TAB) : 'news');
+    else setTab(target ? target.kind : ['trade','journal','wallet'].includes(store.get(LS_TAB)) ? store.get(LS_TAB) : 'news');
     setCloudState(cloudAvailable() ? cloudState : 'local');
   </script>
 </body>
